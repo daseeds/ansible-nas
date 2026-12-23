@@ -14,7 +14,7 @@ prowlarr_group_id: "0"
 # network
 prowlarr_port: "9696"
 prowlarr_hostname: "prowlarr"
-prowlarr_vpn_ui_bind_address: "{{ ansible_default_ipv4.address | default('127.0.0.1') }}"
+prowlarr_vpn_ui_bind_address: "127.0.0.1"
 prowlarr_vpn_lan_subnets: []
 prowlarr_vpn_network_name: "bridge"
 prowlarr_vpn_network_ipam_config: []

@@ -6,6 +6,7 @@
     - name: Read media role defaults
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../../../../roles/{{ item }}/defaults/main.yml"
+        name: "{{ item }}_role_defaults"
       loop:
         - qbittorrent
         - sonarr
@@ -14,88 +15,101 @@
 
     - name: Inspect qBittorrent
       community.docker.docker_container_info:
-        name: "{{ qbittorrent_container_name }}"
+        name: "{{ qbittorrent_role_defaults.qbittorrent_container_name }}"
       register: qbittorrent_info
 
     - name: Inspect Sonarr
       community.docker.docker_container_info:
-        name: "{{ sonarr_container_name }}"
+        name: "{{ sonarr_role_defaults.sonarr_container_name }}"
       register: sonarr_info
 
     - name: Inspect Radarr
       community.docker.docker_container_info:
-        name: "{{ radarr_container_name }}"
+        name: "{{ radarr_role_defaults.radarr_container_name }}"
       register: radarr_info
 
     - name: Inspect Jellyfin
       community.docker.docker_container_info:
-        name: "{{ jellyfin_container_name }}"
+        name: "{{ jellyfin_role_defaults.jellyfin_container_name }}"
       register: jellyfin_info
+
+    - name: Collect each media service's /data mount
+      ansible.builtin.set_fact:
+        media_data_mounts:
+          qbittorrent: >-
+            {{ qbittorrent_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/data') | list }}
+          sonarr: >-
+            {{ sonarr_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/data') | list }}
+          radarr: >-
+            {{ radarr_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/data') | list }}
+
+    - name: Derive the mounted host data roots
+      ansible.builtin.set_fact:
+        media_data_roots:
+          qbittorrent: "{{ media_data_mounts.qbittorrent | map(attribute='Source') | first }}"
+          sonarr: "{{ media_data_mounts.sonarr | map(attribute='Source') | first }}"
+          radarr: "{{ media_data_mounts.radarr | map(attribute='Source') | first }}"
 
     - name: Verify download and library paths are shared under /data
       ansible.builtin.assert:
         that:
-          - qbittorrent_peer_port_enabled is false
+          - qbittorrent_role_defaults.qbittorrent_peer_port_enabled is false
           - qbittorrent_info.container.State.Status == "running"
           - qbittorrent_info.container.State.Restarting == false
           - sonarr_info.container.State.Status == "running"
           - radarr_info.container.State.Status == "running"
           - jellyfin_info.container.State.Status == "running"
           - >-
-            'WEBUI_PORT=' ~ qbittorrent_port_http
+            'WEBUI_PORT=' ~ qbittorrent_role_defaults.qbittorrent_port_http
             in qbittorrent_info.container.Config.Env
           - >-
             qbittorrent_info.container['NetworkSettings']['Ports']
-            [qbittorrent_port_http + '/tcp'][0]['HostPort']
-            == qbittorrent_port_http
+            [qbittorrent_role_defaults.qbittorrent_port_http + '/tcp'][0]['HostPort']
+            == qbittorrent_role_defaults.qbittorrent_port_http
           - qbittorrent_info.container.NetworkSettings.Ports.get('6881/tcp') is none
           - qbittorrent_info.container.NetworkSettings.Ports.get('6881/udp') is none
+          - media_data_mounts.qbittorrent | length == 1
+          - media_data_mounts.sonarr | length == 1
+          - media_data_mounts.radarr | length == 1
+          - media_data_roots.qbittorrent == media_stack_data_root
+          - media_data_roots.sonarr == media_stack_data_root
+          - media_data_roots.radarr == media_stack_data_root
+          - media_stack_data_root is match('^/')
           - >-
-            (qbittorrent_info.container.Mounts
-            | selectattr('Destination', 'equalto', '/data/downloads')
-            | map(attribute='Source') | first) == qbittorrent_download_directory
+            qbittorrent_role_defaults.qbittorrent_download_directory
+            == media_stack_data_root ~ '/downloads'
           - >-
-            (sonarr_info.container.Mounts
-            | selectattr('Destination', 'equalto', '/data/downloads')
-            | map(attribute='Source') | first) == sonarr_download_directory
+            sonarr_role_defaults.sonarr_download_directory
+            == media_stack_data_root ~ '/downloads'
           - >-
-            (radarr_info.container.Mounts
-            | selectattr('Destination', 'equalto', '/data/downloads')
-            | map(attribute='Source') | first) == radarr_download_directory
+            radarr_role_defaults.radarr_download_directory
+            == media_stack_data_root ~ '/downloads'
           - >-
-            qbittorrent_download_directory
-            == sonarr_download_directory
-            == radarr_download_directory
+            sonarr_role_defaults.sonarr_tv_directory == media_stack_data_root ~ '/tv'
           - >-
-            (sonarr_info.container.Mounts
-            | selectattr('Destination', 'equalto', '/data/tv')
-            | map(attribute='Source') | first) == sonarr_tv_directory
+            radarr_role_defaults.radarr_movies_directory == media_stack_data_root ~ '/movies'
           - >-
-            (radarr_info.container.Mounts
-            | selectattr('Destination', 'equalto', '/data/movies')
-            | map(attribute='Source') | first) == radarr_movies_directory
+            qbittorrent_info.container.Mounts
+            | selectattr('Destination', 'match', '^/data/')
+            | list | length == 0
           - >-
-            (qbittorrent_info.container.Mounts
-            | selectattr('Destination', 'equalto', '/data/downloads')
-            | map(attribute='Source') | first)
-            ==
-            (sonarr_info.container.Mounts
-            | selectattr('Destination', 'equalto', '/data/downloads')
-            | map(attribute='Source') | first)
+            sonarr_info.container.Mounts
+            | selectattr('Destination', 'match', '^/data/')
+            | list | length == 0
           - >-
-            (sonarr_info.container.Mounts
-            | selectattr('Destination', 'equalto', '/data/downloads')
-            | map(attribute='Source') | first)
-            ==
-            (radarr_info.container.Mounts
-            | selectattr('Destination', 'equalto', '/data/downloads')
-            | map(attribute='Source') | first)
+            radarr_info.container.Mounts
+            | selectattr('Destination', 'match', '^/data/')
+            | list | length == 0
 
     - name: Verify shared non-root container identities
       ansible.builtin.assert:
         that:
           - media_stack_user_id | int > 0
           - media_stack_group_id | int > 0
+          - sonarr_user_id | int != media_stack_user_id | int
           - >-
             'PUID=' ~ (media_stack_user_id | string)
             in qbittorrent_info.container.Config.Env
@@ -103,7 +117,7 @@
             'PGID=' ~ (media_stack_group_id | string)
             in qbittorrent_info.container.Config.Env
           - >-
-            'PUID=' ~ (media_stack_user_id | string)
+            'PUID=' ~ (sonarr_user_id | string)
             in sonarr_info.container.Config.Env
           - >-
             'PGID=' ~ (media_stack_group_id | string)

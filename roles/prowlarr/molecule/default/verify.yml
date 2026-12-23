@@ -11,6 +11,18 @@
       ansible.builtin.assert:
         that:
           - prowlarr_role_defaults.prowlarr_vpn_enabled is false
+          - prowlarr_role_defaults.prowlarr_vpn_ui_bind_address == '127.0.0.1'
+
+    - name: Test that wildcard UI binds are rejected
+      ansible.builtin.include_tasks: reject_wildcard_bind.yml
+      loop:
+        - "0.0.0.0"
+        - "::"
+        - "::0"
+        - "0:0:0:0:0:0:0:0"
+        - "*"
+      loop_control:
+        loop_var: wildcard_bind_address
 
     - name: Confirm no VPN gateway was created
       community.docker.docker_container_info:

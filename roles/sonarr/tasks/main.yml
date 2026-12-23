@@ -1,6 +1,16 @@
 ---
 - name: Start Sonarr
   block:
+    - name: Validate Sonarr's shared media data root
+      ansible.builtin.assert:
+        that:
+          - media_stack_data_root is match('^/')
+          - sonarr_download_directory == media_stack_data_root ~ '/downloads'
+          - sonarr_tv_directory == media_stack_data_root ~ '/tv'
+        fail_msg: >-
+          Sonarr's downloads and TV directories must be beneath media_stack_data_root
+          at /downloads and /tv because the shared host parent is mounted at /data.
+
     - name: Create Sonarr Directories
       ansible.builtin.file:
         path: "{{ item }}"
@@ -14,8 +24,7 @@
         image: "{{ sonarr_image_name }}:{{ sonarr_image_version }}"
         pull: true
         volumes:
-          - "{{ sonarr_tv_directory }}:/data/tv:rw"
-          - "{{ sonarr_download_directory }}:/data/downloads:rw"
+          - "{{ media_stack_data_root }}:/data:rw"
           - "{{ sonarr_data_directory }}:/config:rw"
         ports:
           - "{{ sonarr_port }}:8989"

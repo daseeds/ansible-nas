@@ -1,6 +1,15 @@
 ---
 - name: Start qBittorrent
   block:
+    - name: Validate qBittorrent's shared media data root
+      ansible.builtin.assert:
+        that:
+          - media_stack_data_root is match('^/')
+          - qbittorrent_download_directory == media_stack_data_root ~ '/downloads'
+        fail_msg: >-
+          qBittorrent's downloads directory must be /downloads beneath
+          media_stack_data_root because the shared host parent is mounted at /data.
+
     - name: Create qBittorrent Directories
       ansible.builtin.file:
         path: "{{ item }}"
@@ -16,7 +25,7 @@
         image: "{{ qbittorrent_image_name }}:{{ qbittorrent_image_version }}"
         pull: true
         volumes:
-          - "{{ qbittorrent_download_directory }}:/data/downloads:rw"
+          - "{{ media_stack_data_root }}:/data:rw"
           - "{{ qbittorrent_config_directory }}:/config:rw"
           - "{{ torrents_root }}:/torrents:rw"
         ports: >-

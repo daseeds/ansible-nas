@@ -26,12 +26,15 @@ provisioner:
         docker_home: /tmp/ansible-nas/docker
         documents_root: /tmp/ansible-nas/shares/documents
         downloads_root: /tmp/ansible-nas/shares/downloads
+        media_stack_data_root: /tmp/ansible-nas/shares
         movies_root: /tmp/ansible-nas/shares/movies
         music_root: /tmp/ansible-nas/shares/music
         photos_root: /tmp/ansible-nas/shares/photos
         podcasts_root: /tmp/ansible-nas/shares/podcasts
         torrents_root: /tmp/ansible-nas/shares/torrents
         tv_root: /tmp/ansible-nas/shares/tv
+        media_stack_user_id: "1000"
+        media_stack_group_id: "1000"
   playbooks:
     prepare: ../../../../tests/molecule/resources/playbooks/prepare.yml
     converge: ../../../../tests/molecule/resources/playbooks/converge.yml

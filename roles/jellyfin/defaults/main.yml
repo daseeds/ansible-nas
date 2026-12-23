@@ -21,8 +21,6 @@ jellyfin_books_permissions: "ro"
 jellyfin_audiobooks_permissions: "ro"
 
 # uid / gid
-media_stack_user_id: "1000"
-media_stack_group_id: "1000"
 jellyfin_user_id: "{{ media_stack_user_id }}"
 jellyfin_group_id: "{{ media_stack_group_id }}"
 

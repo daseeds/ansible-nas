@@ -1,6 +1,17 @@
 ---
 - name: Start Radarr
   block:
+    - name: Validate Radarr's shared media data root
+      ansible.builtin.assert:
+        that:
+          - media_stack_data_root is match('^/')
+          - radarr_download_directory == media_stack_data_root ~ '/downloads'
+          - radarr_movies_directory == media_stack_data_root ~ '/movies'
+        fail_msg: >-
+          Radarr's downloads and movie directories must be beneath
+          media_stack_data_root at /downloads and /movies because the shared host
+          parent is mounted at /data.
+
     - name: Create Radarr Directories
       ansible.builtin.file:
         path: "{{ item }}"
@@ -14,8 +25,7 @@
         image: "{{ radarr_image_name }}:{{ radarr_image_version }}"
         pull: true
         volumes:
-          - "{{ radarr_movies_directory }}:/data/movies:rw"
-          - "{{ radarr_download_directory }}:/data/downloads:rw"
+          - "{{ media_stack_data_root }}:/data:rw"
           - "{{ radarr_data_directory }}:/config:rw"
         ports:
           - "{{ radarr_port }}:7878"

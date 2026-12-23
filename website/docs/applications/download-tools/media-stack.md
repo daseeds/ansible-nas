@@ -2,15 +2,25 @@
 title: "Media paths and permissions"
 ---
 
-The qBittorrent, Sonarr, and Radarr roles use a common `/data` layout while mounting the existing host directories in place:
+The qBittorrent, Sonarr, and Radarr roles each bind-mount the same host
+`media_stack_data_root` once at `/data`. It defaults to `samba_shares_root`, so
+the existing directories remain in place and appear under these paths:
 
-| Host directory | qBittorrent | Sonarr | Radarr |
+| Host path, relative to `media_stack_data_root` | qBittorrent | Sonarr | Radarr |
 | --- | --- | --- | --- |
-| `downloads_root` | `/data/downloads` | `/data/downloads` | `/data/downloads` |
-| `movies_root` | — | — | `/data/movies` |
-| `tv_root` | — | `/data/tv` | — |
+| `.` (the one shared bind mount) | `/data` | `/data` | `/data` |
+| `downloads/` | `/data/downloads` | `/data/downloads` | `/data/downloads` |
+| `movies/` | — | — | `/data/movies` |
+| `tv/` | — | `/data/tv` | — |
 
-Set qBittorrent's default save path to `/data/downloads`. That is the path it reports to Sonarr and Radarr, and both apps can access it at the same path. These mounts preserve the host storage layout; deployment does not move media.
+Keep `downloads_root`, `movies_root`, and `tv_root` directly beneath the common
+host parent with those directory names. If their common parent changes, override
+`media_stack_data_root` to that parent as well. The roles validate these paths
+before starting and fail rather than creating separate mount points. The common
+parent must be the mounted host data root: a single bind mount keeps downloads
+and libraries on the same filesystem for hardlinks and atomic moves. Set
+qBittorrent's default save path to `/data/downloads`. Deployment does not move
+media.
 
 The media roles default to non-root UID/GID `1000:1000`. Override the shared `media_stack_user_id` and `media_stack_group_id` in your inventory to values that have the required access to your existing host directories. Role-specific `*_user_id` and `*_group_id` variables remain available when an application needs a different identity, but the shared group permissions must still allow imports.
 

@@ -8,8 +8,6 @@ sonarr_tv_directory: "{{ tv_root }}"
 sonarr_download_directory: "{{ downloads_root }}"
 
 # uid / gid
-media_stack_user_id: "1000"
-media_stack_group_id: "1000"
 sonarr_user_id: "{{ media_stack_user_id }}"
 sonarr_group_id: "{{ media_stack_group_id }}"
 

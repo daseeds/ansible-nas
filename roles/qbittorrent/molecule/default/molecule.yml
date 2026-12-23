@@ -10,7 +10,8 @@ provisioner:
         radarr_enabled: true
         jellyfin_enabled: true
         media_stack_user_id: "1000"
-        media_stack_group_id: "1000"
+        media_stack_group_id: "2000"
+        sonarr_user_id: "1100"
 scenario:
   test_sequence:
     - cleanup

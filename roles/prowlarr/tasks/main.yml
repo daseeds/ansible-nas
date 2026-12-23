@@ -1,12 +1,22 @@
 ---
 - name: Start Prowlarr
   block:
+    - name: Validate the Prowlarr VPN UI bind address
+      ansible.builtin.assert:
+        that:
+          - >-
+            prowlarr_vpn_ui_bind_address not in
+            ['0.0.0.0', '::', '::0', '0:0:0:0:0:0:0:0', '*']
+        fail_msg: >-
+          The Prowlarr VPN UI bind address cannot be a wildcard; use loopback
+          or an explicit LAN interface address.
+      when: prowlarr_vpn_enabled | bool
+
     - name: Validate the opt-in Prowlarr VPN configuration
       ansible.builtin.assert:
         that:
           - prowlarr_enabled | bool
           - not prowlarr_available_externally | bool
-          - prowlarr_vpn_ui_bind_address != '0.0.0.0'
           - prowlarr_vpn_lan_subnets | length > 0
           - "'0.0.0.0/0' not in prowlarr_vpn_lan_subnets"
           - "'::/0' not in prowlarr_vpn_lan_subnets"
@@ -17,7 +27,8 @@
           - prowlarr_vpn_wireguard_endpoint_port | length > 0
         fail_msg: >-
           Prowlarr VPN needs an enabled Prowlarr service, a LAN-only UI bind
-          address, configured LAN exceptions, and WireGuard values from Ansible Vault.
+          address, configured LAN exceptions, and WireGuard values from Ansible
+          Vault.
       when: prowlarr_vpn_enabled | bool
 
     - name: Create the dedicated Prowlarr VPN Docker network

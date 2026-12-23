@@ -18,7 +18,10 @@ The optional VPN gateway routes **only Prowlarr** through Proton. qBittorrent,
 the NAS host, and other containers keep their normal network path. The gateway
 blocks internet and DNS egress unless the WireGuard tunnel is up. Prowlarr's
 UI port is published on `prowlarr_vpn_ui_bind_address` only; set this to a
-LAN-only address and keep `prowlarr_available_externally: false`.
+LAN-only address and keep `prowlarr_available_externally: false`. Its safe
+default is `127.0.0.1`, which is reachable only from the NAS host. For LAN
+access, explicitly set the bind to the NAS's LAN interface address; wildcard
+addresses (`0.0.0.0`, any all-zero IPv6 form, or `*`) are rejected.
 
 To opt in, set these values in
 `inventories/[my inventory]/group_vars/nas.yml`:
@@ -67,10 +70,11 @@ upgrade it deliberately by overriding `prowlarr_vpn_image_version`.
 ### Manual acceptance check
 
 After deployment, verify the Prowlarr public egress address is a Proton address
-and differs from the NAS's ordinary public route. Confirm the UI is reachable
-from the LAN at `http://<LAN-address>:9696` and Sonarr/Radarr API connections
-still work. Confirm qBittorrent and the NAS host retain their ordinary egress
-address.
+and differs from the NAS's ordinary public route. If LAN UI access is required,
+first configure an explicit LAN interface bind address, then confirm the UI is
+reachable there at `http://<LAN-address>:9696`. Confirm Sonarr/Radarr API
+connections still work and qBittorrent and the NAS host retain their ordinary
+egress address.
 
 To test fail-closed behavior without stopping the gateway container, temporarily
 block UDP traffic from the NAS to the configured WireGuard endpoint using the

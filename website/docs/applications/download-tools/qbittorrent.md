@@ -12,17 +12,26 @@ configure `qbittorrent_port_http` to change the host port.
 
 ## Download paths
 
-qBittorrent mounts the existing host `downloads_root` at `/data/downloads`. Set
-its default save path to `/data/downloads` and, if desired, its incomplete path
-to `/data/downloads/.incomplete`. Sonarr and Radarr mount the same host directory
-at the same container path, so their download-client paths agree without Remote
-Path Mappings. The movie and TV directories are mounted under `/data/movies` and
-`/data/tv` in Radarr and Sonarr, respectively.
+qBittorrent, Sonarr, and Radarr each mount the single host
+`media_stack_data_root` at `/data`. By default this is `samba_shares_root`, with
+the existing directories visible as `/data/downloads`, `/data/movies`, and
+`/data/tv`. Set qBittorrent's default save path to `/data/downloads` and, if
+desired, its incomplete path to `/data/downloads/.incomplete`. Sonarr and Radarr
+use that same download-client path, while the movie and TV libraries are
+available at `/data/movies` and `/data/tv`.
+
+If you override `downloads_root`, `movies_root`, or `tv_root`, keep those host
+directories directly below the same `media_stack_data_root` and retain their
+`downloads`, `movies`, and `tv` names. If their common parent changes, override
+`media_stack_data_root` to that parent. Each role checks these relationships
+before starting; separate mounts are intentionally not used because they can
+prevent same-filesystem hardlinks and atomic moves.
 
 The role does not move existing downloads or rewrite qBittorrent's application
 settings. Before deploying this mount change, set qBittorrent's default save
-path to `/data/downloads` and review existing torrent paths; the previous `/data`
-path is no longer the download mount. See [media paths and
+path to `/data/downloads` and review existing torrent paths. The old layout
+mounted only downloads at `/data`; the new `/data` root exposes all three
+directories. See [media paths and
 permissions](./media-stack.md#preflight-host-permissions) before enabling the
 role.
 
