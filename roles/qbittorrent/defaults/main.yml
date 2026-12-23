@@ -2,14 +2,18 @@
 qbittorrent_enabled: false
 qbittorrent_available_externally: false
 
+# Shared with the media library applications. Override in inventory after checking host permissions.
+media_stack_user_id: "1000"
+media_stack_group_id: "1000"
+
 # directories
 qbittorrent_config_directory: "{{ docker_home }}/qbittorrent/config"
 qbittorrent_download_directory: "{{ downloads_root }}"
 qbittorrent_download_directory_active: "{{ downloads_root }}/.incomplete"
 
 # uid / gid
-qbittorrent_user_id: "999"
-qbittorrent_group_id: "1001"
+qbittorrent_user_id: "{{ media_stack_user_id }}"
+qbittorrent_group_id: "{{ media_stack_group_id }}"
 
 # network
 qbittorrent_port_http: "8701"

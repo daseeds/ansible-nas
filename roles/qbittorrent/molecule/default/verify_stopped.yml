@@ -1,18 +1,41 @@
 ---
-- name: Verify
+- name: Verify the media stack is stopped
   hosts: all
   gather_facts: false
   tasks:
-    - ansible.builtin.include_vars:
-        file: ../../defaults/main.yml
+    - name: Read media role defaults
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../../../roles/{{ item }}/defaults/main.yml"
+      loop:
+        - qbittorrent
+        - sonarr
+        - radarr
+        - jellyfin
 
-    - name: Confirm qBittorrent is absent after disabling the role
-      community.docker.docker_container:
+    - name: Check qBittorrent is absent
+      community.docker.docker_container_info:
         name: "{{ qbittorrent_container_name }}"
-        state: absent
-      register: result
+      register: qbittorrent_info
 
-    - name: Check qBittorrent is stopped
+    - name: Check Sonarr is absent
+      community.docker.docker_container_info:
+        name: "{{ sonarr_container_name }}"
+      register: sonarr_info
+
+    - name: Check Radarr is absent
+      community.docker.docker_container_info:
+        name: "{{ radarr_container_name }}"
+      register: radarr_info
+
+    - name: Check Jellyfin is absent
+      community.docker.docker_container_info:
+        name: "{{ jellyfin_container_name }}"
+      register: jellyfin_info
+
+    - name: Assert all media-stack containers are absent
       ansible.builtin.assert:
         that:
-          - not result.changed
+          - not qbittorrent_info.exists
+          - not sonarr_info.exists
+          - not radarr_info.exists
+          - not jellyfin_info.exists

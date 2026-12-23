@@ -1,9 +1,16 @@
 ---
 provisioner:
+  playbooks:
+    converge: converge.yml
   inventory:
     group_vars:
       all:
         qbittorrent_enabled: true
+        sonarr_enabled: true
+        radarr_enabled: true
+        jellyfin_enabled: true
+        media_stack_user_id: "1000"
+        media_stack_group_id: "1000"
 scenario:
   test_sequence:
     - cleanup

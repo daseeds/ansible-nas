@@ -1,23 +1,150 @@
 ---
-- name: Verify
+- name: Verify the shared media-stack paths and permissions
   hosts: all
   gather_facts: false
   tasks:
-    - ansible.builtin.include_vars:
-        file: ../../defaults/main.yml
+    - name: Read media role defaults
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../../../roles/{{ item }}/defaults/main.yml"
+      loop:
+        - qbittorrent
+        - sonarr
+        - radarr
+        - jellyfin
 
-    - name: Get qBittorrent container configuration
+    - name: Inspect qBittorrent
       community.docker.docker_container_info:
         name: "{{ qbittorrent_container_name }}"
-      register: result
+      register: qbittorrent_info
 
-    - name: Check qBittorrent runs with the Web UI port only by default
+    - name: Inspect Sonarr
+      community.docker.docker_container_info:
+        name: "{{ sonarr_container_name }}"
+      register: sonarr_info
+
+    - name: Inspect Radarr
+      community.docker.docker_container_info:
+        name: "{{ radarr_container_name }}"
+      register: radarr_info
+
+    - name: Inspect Jellyfin
+      community.docker.docker_container_info:
+        name: "{{ jellyfin_container_name }}"
+      register: jellyfin_info
+
+    - name: Verify download and library paths are shared under /data
       ansible.builtin.assert:
         that:
           - qbittorrent_peer_port_enabled is false
-          - result.container['State']['Status'] == "running"
-          - result.container['State']['Restarting'] == false
-          - "'WEBUI_PORT=' ~ qbittorrent_port_http in result.container['Config']['Env']"
-          - result.container['NetworkSettings']['Ports'][qbittorrent_port_http + '/tcp'][0]['HostPort'] == qbittorrent_port_http
-          - result.container['NetworkSettings']['Ports'].get('6881/tcp') is none
-          - result.container['NetworkSettings']['Ports'].get('6881/udp') is none
+          - qbittorrent_info.container.State.Status == "running"
+          - qbittorrent_info.container.State.Restarting == false
+          - sonarr_info.container.State.Status == "running"
+          - radarr_info.container.State.Status == "running"
+          - jellyfin_info.container.State.Status == "running"
+          - >-
+            'WEBUI_PORT=' ~ qbittorrent_port_http
+            in qbittorrent_info.container.Config.Env
+          - >-
+            qbittorrent_info.container['NetworkSettings']['Ports']
+            [qbittorrent_port_http + '/tcp'][0]['HostPort']
+            == qbittorrent_port_http
+          - qbittorrent_info.container.NetworkSettings.Ports.get('6881/tcp') is none
+          - qbittorrent_info.container.NetworkSettings.Ports.get('6881/udp') is none
+          - >-
+            (qbittorrent_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/data/downloads')
+            | map(attribute='Source') | first) == qbittorrent_download_directory
+          - >-
+            (sonarr_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/data/downloads')
+            | map(attribute='Source') | first) == sonarr_download_directory
+          - >-
+            (radarr_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/data/downloads')
+            | map(attribute='Source') | first) == radarr_download_directory
+          - >-
+            qbittorrent_download_directory
+            == sonarr_download_directory
+            == radarr_download_directory
+          - >-
+            (sonarr_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/data/tv')
+            | map(attribute='Source') | first) == sonarr_tv_directory
+          - >-
+            (radarr_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/data/movies')
+            | map(attribute='Source') | first) == radarr_movies_directory
+          - >-
+            (qbittorrent_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/data/downloads')
+            | map(attribute='Source') | first)
+            ==
+            (sonarr_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/data/downloads')
+            | map(attribute='Source') | first)
+          - >-
+            (sonarr_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/data/downloads')
+            | map(attribute='Source') | first)
+            ==
+            (radarr_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/data/downloads')
+            | map(attribute='Source') | first)
+
+    - name: Verify shared non-root container identities
+      ansible.builtin.assert:
+        that:
+          - media_stack_user_id | int > 0
+          - media_stack_group_id | int > 0
+          - >-
+            'PUID=' ~ (media_stack_user_id | string)
+            in qbittorrent_info.container.Config.Env
+          - >-
+            'PGID=' ~ (media_stack_group_id | string)
+            in qbittorrent_info.container.Config.Env
+          - >-
+            'PUID=' ~ (media_stack_user_id | string)
+            in sonarr_info.container.Config.Env
+          - >-
+            'PGID=' ~ (media_stack_group_id | string)
+            in sonarr_info.container.Config.Env
+          - >-
+            'PUID=' ~ (media_stack_user_id | string)
+            in radarr_info.container.Config.Env
+          - >-
+            'PGID=' ~ (media_stack_group_id | string)
+            in radarr_info.container.Config.Env
+          - >-
+            'PUID=' ~ (media_stack_user_id | string)
+            in jellyfin_info.container.Config.Env
+          - >-
+            'PGID=' ~ (media_stack_group_id | string)
+            in jellyfin_info.container.Config.Env
+
+    - name: Verify Jellyfin media mounts are read-only
+      ansible.builtin.assert:
+        that:
+          - >-
+            (jellyfin_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/movies')
+            | map(attribute='RW') | first) == false
+          - >-
+            (jellyfin_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/tv')
+            | map(attribute='RW') | first) == false
+          - >-
+            (jellyfin_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/music')
+            | map(attribute='RW') | first) == false
+          - >-
+            (jellyfin_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/photos')
+            | map(attribute='RW') | first) == false
+          - >-
+            (jellyfin_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/books')
+            | map(attribute='RW') | first) == false
+          - >-
+            (jellyfin_info.container.Mounts
+            | selectattr('Destination', 'equalto', '/audiobooks')
+            | map(attribute='RW') | first) == false

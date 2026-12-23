@@ -8,17 +8,16 @@ Homepage: [https://sonarr.tv/](https://sonarr.tv/)
 
 ## Usage
 
-Set `sonarr_enabled: true` in your `/inventories/[my inventory]/group_vars/nas.yml` file.
+Set `sonarr_enabled: true` in `inventories/<your_inventory>/group_vars/nas.yml`.
 
-The Sonarr web interface can be found at `http://ansible_nas_host_or_ip:8989` by default
+The Sonarr web interface is published on port `8989` by default. Configure `sonarr_port` to change the host port.
 
 ## Specific Configuration
 
-**First make sure Sonarr has permissions to write and read the `/download` and `/tv` folders**. Do this by ensuring the `sonarr_movies_directory:` and `sonarr_download_directory` settings are correct.
+Sonarr uses `/data/downloads` for completed qBittorrent downloads and `/data/tv` for its library. The host directories default to `downloads_root` and `tv_root`.
 
-Sonarr will get the file path from the Download client. On default settings with Transmission the path is `/storage/downloads/complete`. You will need to create a path mapping in the **Remote Path Mappings** settings under **Download Client**  to point to your internal path that is by default `/downloads`.  *If you have difficulties with the path mapping you could also just add a new volume path for the Transmission container and use `/downloads` as the download directory.*
+Configure qBittorrent's default save path as `/data/downloads` so the path it reports is also mounted in Sonarr. No Remote Path Mapping is needed when both applications use these defaults. Set Sonarr's root folder to `/data/tv`.
 
-For Sonarr to understand that the `/tv` folder is a folder, you'll need to add a folder into it.
-You can also do this by adding a random series to the folder. Keep in mind to have the setting **Create empty movie folders** on **yes**
+Before enabling the role, check that the configured non-root media UID/GID can read and write the host download and TV directories. See [media paths and permissions](./media-stack.md#preflight-host-permissions). Existing host data is not recursively re-owned.
 
 For comprehensive configuration instructions see the [Sonarr GitHub wiki](https://github.com/Sonarr/Sonarr/wiki)

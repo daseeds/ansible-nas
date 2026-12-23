@@ -1,0 +1,13 @@
+---
+- name: Converge media stack
+  hosts: all
+  become: true
+  tasks:
+    - name: Start qBittorrent, Sonarr, Radarr, and Jellyfin
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../../../roles/{{ item }}"
+      loop:
+        - qbittorrent
+        - sonarr
+        - radarr
+        - jellyfin
