@@ -15,10 +15,11 @@ configure `qbittorrent_port_http` to change the host port.
 qBittorrent, Sonarr, and Radarr each mount the single host
 `media_stack_data_root` at `/data`. By default this is `samba_shares_root`, with
 the existing directories visible as `/data/downloads`, `/data/movies`, and
-`/data/tv`. Set qBittorrent's default save path to `/data/downloads` and, if
-desired, its incomplete path to `/data/downloads/.incomplete`. Sonarr and Radarr
-use that same download-client path, while the movie and TV libraries are
-available at `/data/movies` and `/data/tv`.
+`/data/tv`. The role manages qBittorrent's default save path as `/data/downloads`.
+If desired, set the incomplete path in qBittorrent to
+`/data/downloads/.incomplete`. Sonarr and Radarr use the same download-client
+path, while the movie and TV libraries are available at `/data/movies` and
+`/data/tv`.
 
 If you override `downloads_root`, `movies_root`, or `tv_root`, keep those host
 directories directly below the same `media_stack_data_root` and retain their
@@ -27,13 +28,13 @@ directories directly below the same `media_stack_data_root` and retain their
 before starting; separate mounts are intentionally not used because they can
 prevent same-filesystem hardlinks and atomic moves.
 
-The role does not move existing downloads or rewrite qBittorrent's application
-settings. Before deploying this mount change, set qBittorrent's default save
-path to `/data/downloads` and review existing torrent paths. The old layout
-mounted only downloads at `/data`; the new `/data` root exposes all three
-directories. See [media paths and
-permissions](/docs/applications/download-tools/media-stack/#preflight-host-permissions) before enabling the
-role.
+The role updates `Session\DefaultSavePath` in qBittorrent's config. If it needs
+to change, Ansible stops the container before editing and restarts it afterward.
+The role does not move existing downloads or rewrite paths for existing
+torrents; review those paths separately. The old layout mounted only downloads
+at `/data`; the new `/data` root exposes all three directories. See [media paths
+and permissions](/docs/applications/download-tools/media-stack/#preflight-host-permissions)
+before enabling the role.
 
 ## Incoming peer connections
 

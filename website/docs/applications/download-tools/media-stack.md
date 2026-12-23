@@ -18,9 +18,9 @@ host parent with those directory names. If their common parent changes, override
 `media_stack_data_root` to that parent as well. The roles validate these paths
 before starting and fail rather than creating separate mount points. The common
 parent must be the mounted host data root: a single bind mount keeps downloads
-and libraries on the same filesystem for hardlinks and atomic moves. Set
-qBittorrent's default save path to `/data/downloads`. Deployment does not move
-media.
+and libraries on the same filesystem for hardlinks and atomic moves. The
+qBittorrent role manages its default save path as `/data/downloads`. Deployment
+does not move media or rewrite paths for existing torrents.
 
 The media roles default to non-root UID/GID `1000:1000`. Override the shared `media_stack_user_id` and `media_stack_group_id` in your inventory to values that have the required access to your existing host directories. Role-specific `*_user_id` and `*_group_id` variables remain available when an application needs a different identity, but the shared group permissions must still allow imports.
 

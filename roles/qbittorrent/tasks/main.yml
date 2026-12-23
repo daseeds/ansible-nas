@@ -6,9 +6,10 @@
         that:
           - media_stack_data_root is match('^/')
           - qbittorrent_download_directory == media_stack_data_root ~ '/downloads'
+          - qbittorrent_default_save_path == '/data/downloads'
         fail_msg: >-
-          qBittorrent's downloads directory must be /downloads beneath
-          media_stack_data_root because the shared host parent is mounted at /data.
+          qBittorrent must use /data/downloads for its save path, matching the
+          downloads directory beneath the shared media_stack_data_root mount.
 
     - name: Create qBittorrent Directories
       ansible.builtin.file:
@@ -16,8 +17,43 @@
         state: directory
       with_items:
         - "{{ qbittorrent_config_directory }}"
+        - "{{ qbittorrent_config_directory }}/qBittorrent"
         - "{{ qbittorrent_download_directory }}"
         - "{{ qbittorrent_download_directory_active }}"
+
+    - name: Check whether qBittorrent's default save path needs an update
+      ansible.builtin.lineinfile:
+        path: "{{ qbittorrent_config_directory }}/qBittorrent/qBittorrent.conf"
+        regexp: '^Session\\DefaultSavePath='
+        line: 'Session\DefaultSavePath={{ qbittorrent_default_save_path }}'
+        create: true
+        mode: "0644"
+      check_mode: true
+      register: qbittorrent_default_save_path_update
+
+    - name: Inspect qBittorrent before changing its saved configuration
+      community.docker.docker_container_info:
+        name: "{{ qbittorrent_container_name }}"
+      register: qbittorrent_existing_container
+      when: qbittorrent_default_save_path_update.changed
+
+    - name: Stop qBittorrent before updating its saved configuration
+      community.docker.docker_container:
+        name: "{{ qbittorrent_container_name }}"
+        state: stopped
+      when:
+        - qbittorrent_default_save_path_update.changed
+        - qbittorrent_existing_container.exists | default(false)
+        - qbittorrent_existing_container.container.State.Running | default(false)
+
+    - name: Set qBittorrent's default save path
+      ansible.builtin.lineinfile:
+        path: "{{ qbittorrent_config_directory }}/qBittorrent/qBittorrent.conf"
+        regexp: '^Session\\DefaultSavePath='
+        line: 'Session\DefaultSavePath={{ qbittorrent_default_save_path }}'
+        create: true
+        mode: "0644"
+      when: qbittorrent_default_save_path_update.changed
 
     - name: Create qBittorrent Docker Container
       community.docker.docker_container:

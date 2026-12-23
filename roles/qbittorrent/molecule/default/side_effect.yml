@@ -3,6 +3,12 @@
   hosts: all
   become: true
   tasks:
+    - name: Simulate an existing qBittorrent config with the legacy save path
+      ansible.builtin.lineinfile:
+        path: "{{ docker_home }}/qbittorrent/config/qBittorrent/qBittorrent.conf"
+        regexp: '^Session\\DefaultSavePath='
+        line: 'Session\DefaultSavePath=/data'
+
     - name: Enable the configured qBittorrent peer port
       ansible.builtin.include_role:
         name: qbittorrent

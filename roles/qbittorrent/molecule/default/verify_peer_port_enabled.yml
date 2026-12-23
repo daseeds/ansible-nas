@@ -11,6 +11,11 @@
         name: "{{ qbittorrent_container_name }}"
       register: result
 
+    - name: Read qBittorrent's persisted configuration
+      ansible.builtin.slurp:
+        src: "{{ qbittorrent_config_directory }}/qBittorrent/qBittorrent.conf"
+      register: qbittorrent_config
+
     - name: Check peer port and Web UI remain separate
       ansible.builtin.assert:
         that:
@@ -20,3 +25,6 @@
           - result.container['NetworkSettings']['Ports']['49000/tcp'][0]['HostPort'] == '49000'
           - result.container['NetworkSettings']['Ports']['49000/udp'][0]['HostPort'] == '49000'
           - result.container['NetworkSettings']['Ports'][qbittorrent_port_http + '/tcp'][0]['HostPort'] == qbittorrent_port_http
+          - >-
+            'Session\\DefaultSavePath=/data/downloads'
+            in (qbittorrent_config.content | b64decode)

@@ -18,6 +18,20 @@
         name: "{{ qbittorrent_role_defaults.qbittorrent_container_name }}"
       register: qbittorrent_info
 
+    - name: Read qBittorrent's persisted configuration
+      ansible.builtin.slurp:
+        src: >-
+          {{ qbittorrent_role_defaults.qbittorrent_config_directory
+          }}/qBittorrent/qBittorrent.conf
+      register: qbittorrent_config
+
+    - name: Verify the default save path uses the shared downloads directory
+      ansible.builtin.assert:
+        that:
+          - >-
+            'Session\\DefaultSavePath=/data/downloads'
+            in (qbittorrent_config.content | b64decode)
+
     - name: Inspect Sonarr
       community.docker.docker_container_info:
         name: "{{ sonarr_role_defaults.sonarr_container_name }}"
