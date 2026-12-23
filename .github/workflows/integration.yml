@@ -37,3 +37,13 @@ jobs:
         env:
           PY_COLORS: '1'
           ANSIBLE_FORCE_COLOR: '1'
+      - name: Prowlarr VPN isolation test
+        if: matrix.role == './roles/prowlarr'
+        uses: gofrolist/molecule-action@dfbfd1af6a77523c8a937a1532f92808065a00a4
+        with:
+          molecule_options: --base-config ../../tests/molecule/base.yml --scenario-name vpn
+          molecule_command: test
+          molecule_working_dir: ${{ matrix.role }}
+        env:
+          PY_COLORS: '1'
+          ANSIBLE_FORCE_COLOR: '1'

@@ -1,0 +1,38 @@
+---
+provisioner:
+  playbooks:
+    prepare: prepare.yml
+    cleanup: cleanup.yml
+  inventory:
+    group_vars:
+      all:
+        prowlarr_enabled: true
+        prowlarr_vpn_enabled: true
+        prowlarr_vpn_gateway_container_name: prowlarr-vpn
+        prowlarr_vpn_image_version: v3.40.0
+        prowlarr_vpn_network_name: prowlarr-vpn-test
+        prowlarr_vpn_lan_subnets:
+          - 172.30.0.10/32
+        prowlarr_vpn_ui_bind_address: 127.0.0.1
+        prowlarr_port: "19696"
+        # Synthetic test-only keys and a reserved TEST-NET endpoint; no Proton credentials.
+        vault_prowlarr_vpn_wireguard_private_key: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
+        vault_prowlarr_vpn_wireguard_addresses: 10.2.0.2/32
+        vault_prowlarr_vpn_wireguard_public_key: AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=
+        vault_prowlarr_vpn_wireguard_endpoint_ip: 198.51.100.1
+        vault_prowlarr_vpn_wireguard_endpoint_port: "51820"
+        prowlarr_vpn_network_ipam_config:
+          - subnet: 172.30.0.0/24
+            gateway: 172.30.0.1
+scenario:
+  name: vpn
+  test_sequence:
+    - syntax
+    - create
+    - prepare
+    - converge
+    - verify
+    - cleanup
+    - destroy
+verifier:
+  name: ansible

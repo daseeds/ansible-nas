@@ -1,0 +1,42 @@
+---
+- name: Prepare the controlled VPN test network
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Create the isolated VPN test network
+      community.docker.docker_network:
+        name: prowlarr-vpn-test
+        driver: bridge
+        ipam_config:
+          - subnet: 172.30.0.0/24
+            gateway: 172.30.0.1
+
+    - name: Start the allowed LAN API fixture
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-api
+        image: nginx:1.27-alpine
+        state: started
+        networks:
+          - name: prowlarr-vpn-test
+            ipv4_address: 172.30.0.10
+        restart_policy: unless-stopped
+
+    - name: Start the forbidden egress fixture
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-egress
+        image: nginx:1.27-alpine
+        state: started
+        networks:
+          - name: prowlarr-vpn-test
+            ipv4_address: 172.30.0.20
+        restart_policy: unless-stopped
+
+    - name: Start a LAN-side test client
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-lan-client
+        image: alpine:3.20
+        command: ["sh", "-c", "sleep 600"]
+        state: started
+        networks:
+          - name: prowlarr-vpn-test
+        restart_policy: unless-stopped

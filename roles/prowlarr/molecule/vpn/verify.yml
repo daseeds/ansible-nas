@@ -1,0 +1,86 @@
+---
+- name: Verify the Prowlarr VPN gateway boundary
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Start a probe sharing Prowlarr's gateway namespace
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-probe
+        image: alpine:3.20
+        command: ["sh", "-c", "sleep 600"]
+        state: started
+        network_mode: container:prowlarr-vpn
+        restart_policy: unless-stopped
+
+    - name: Inspect the VPN gateway
+      community.docker.docker_container_info:
+        name: prowlarr-vpn
+      register: vpn_gateway
+
+    - name: Inspect Prowlarr
+      community.docker.docker_container_info:
+        name: prowlarr
+      register: prowlarr
+
+    - name: Check that the gateway has the fail-closed firewall configuration
+      ansible.builtin.assert:
+        that:
+          - vpn_gateway.exists
+          - vpn_gateway.container.State.Running
+          - vpn_gateway.container.Config.Env | select('equalto', 'FIREWALL=on') | list | length == 1
+          - vpn_gateway.container.Config.Env | select('equalto', 'FIREWALL_OUTBOUND_SUBNETS=172.30.0.10/32') | list | length == 1
+          - "'NET_ADMIN' in vpn_gateway.container.HostConfig.CapAdd"
+          - vpn_gateway.container.HostConfig.Devices | selectattr('PathOnHost', 'equalto', '/dev/net/tun') | list | length == 1
+          - vpn_gateway.container.HostConfig.PortBindings['9696/tcp'][0].HostIp == '127.0.0.1'
+          - vpn_gateway.container.HostConfig.PortBindings['9696/tcp'][0].HostPort == '19696'
+          - vpn_gateway.container.HostConfig.NetworkMode != 'host'
+          - prowlarr.exists
+          - prowlarr.container.HostConfig.NetworkMode == 'container:prowlarr-vpn'
+          - not prowlarr.container.HostConfig.PortBindings
+          - prowlarr.container.Mounts | selectattr('Destination', 'equalto', '/etc/resolv.conf') | list | length == 1
+
+    - name: Reach the allowed local API from Prowlarr's network namespace
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-probe
+        command: wget -q -T 5 -O - http://172.30.0.10/
+      register: allowed_api
+      failed_when: allowed_api.rc != 0
+
+    - name: Confirm the local API fixture answered
+      ansible.builtin.assert:
+        that:
+          - '"Welcome to nginx!" in allowed_api.stdout'
+
+    - name: Attempt access to the non-exempt egress fixture
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-probe
+        command: wget -q -T 3 -O - http://172.30.0.20/
+      register: blocked_egress
+      failed_when: blocked_egress.rc == 0
+      changed_when: false
+
+    - name: Verify the gateway is not serving DNS outside the tunnel
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-probe
+        command: nslookup example.com 127.0.0.1
+      register: blocked_dns
+      failed_when: blocked_dns.rc == 0
+      changed_when: false
+
+    - name: Confirm Prowlarr responds to a LAN-side UI request
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-lan-client
+        command: >-
+          wget -q -T 10 -O -
+          http://{{ vpn_gateway.container.NetworkSettings.Networks['prowlarr-vpn-test'].IPAddress }}:9696/ping
+      register: prowlarr_ui
+      failed_when: prowlarr_ui.rc != 0
+      retries: 12
+      delay: 5
+      until: prowlarr_ui.rc == 0
+
+    - name: Confirm Prowlarr is not in the unrelated qBittorrent network path
+      ansible.builtin.assert:
+        that:
+          - vpn_gateway.container.HostConfig.NetworkMode != 'container:qbittorrent'
+          - prowlarr.container.HostConfig.NetworkMode == 'container:prowlarr-vpn'

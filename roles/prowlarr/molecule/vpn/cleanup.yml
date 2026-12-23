@@ -1,0 +1,39 @@
+---
+- name: Clean up the controlled VPN test network
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Remove the network probe
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-probe
+        state: absent
+
+    - name: Remove the Prowlarr container
+      community.docker.docker_container:
+        name: prowlarr
+        state: absent
+
+    - name: Remove the VPN gateway
+      community.docker.docker_container:
+        name: prowlarr-vpn
+        state: absent
+
+    - name: Remove the LAN-side test client
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-lan-client
+        state: absent
+
+    - name: Remove the LAN API fixture
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-api
+        state: absent
+
+    - name: Remove the blocked egress fixture
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-egress
+        state: absent
+
+    - name: Remove the controlled VPN test network
+      community.docker.docker_network:
+        name: prowlarr-vpn-test
+        state: absent

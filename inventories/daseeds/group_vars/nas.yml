@@ -239,6 +239,11 @@ flaresolverr_enabled: true
 utorrent_enabled: false
 qbittorrent_enabled: true
 prowlarr_enabled: true
+# Opt in only after storing the Proton-generated WireGuard values in an
+# Ansible Vault file under group_vars/nas/. The Prowlarr UI binds to this
+# host's primary address when the gateway is enabled.
+prowlarr_vpn_enabled: false
+prowlarr_vpn_ui_bind_address: "{{ ansible_default_ipv4.address }}"
 lidarr_enabled: true
 jellyseerr_enabled: false
 seer_enabled: true

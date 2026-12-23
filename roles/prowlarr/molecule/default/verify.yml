@@ -6,6 +6,28 @@
     - ansible.builtin.include_vars:
         file: ../../defaults/main.yml
 
+    - name: Verify the VPN gateway is opt-in by default
+      ansible.builtin.assert:
+        that:
+          - prowlarr_vpn_enabled is false
+
+    - name: Confirm no VPN gateway was created
+      community.docker.docker_container_info:
+        name: prowlarr-vpn
+      register: vpn_gateway
+
+    - name: Check that the ordinary Prowlarr container stays on the default network
+      community.docker.docker_container_info:
+        name: "{{ prowlarr_container_name }}"
+      register: prowlarr
+
+    - name: Assert direct networking remains the default
+      ansible.builtin.assert:
+        that:
+          - not vpn_gateway.exists
+          - prowlarr.container.HostConfig.NetworkMode == 'bridge'
+          - prowlarr.container.HostConfig.PortBindings['9696/tcp'][0].HostPort == '9696'
+
     - name: Get prowlarr container state
       community.docker.docker_container:
         name: "{{ prowlarr_container_name }}"
