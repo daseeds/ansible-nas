@@ -4,3 +4,6 @@ provisioner:
     group_vars:
       all:
         sonarr_enabled: true
+        sonarr_image_name: linuxserver/sonarr
+        sonarr_image_version: "4.0.17.2952-ls314"
+        sonarr_expected_image: "linuxserver/sonarr:4.0.17.2952-ls314"
