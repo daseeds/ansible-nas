@@ -16,25 +16,11 @@ parameters you can edit such as `movies_root`, `tv_root` or `music_root` lower d
 
 ## Specific Configuration
 
-The jellyfin web interface can be found at port 8896 (http) or 8928 (https, if
-configured) of your NAS.
+The Jellyfin web interface is published on port `8096` by default. Configure `jellyfin_port_http` to change the host port.
 
-By default, Ansible-NAS gives jellyfin read/write access to the folders where your
-movies, TV shows and music are stored. To change this to read-only, edit the following
-lines in `all.yml`:
+Jellyfin's media-library mounts are read-only by default. The media folders are configurable with `movies_root`, `tv_root`, `music_root`, `photos_root`, `books_root`, and `audiobooks_root`. To opt into write access for a particular library, set its `jellyfin_*_permissions` inventory variable to `"rw"` (for example, `jellyfin_movies_permissions: "rw"`). Keep the config directory read/write. See [media paths and permissions](../download-tools/media-stack.md#preflight-host-permissions) before changing the container IDs or permissions.
 
-```yaml
-        jellyfin_movies_permissions: "rw"
-        jellyfin_tv_permissions: "rw"
-        jellyfin_books_permissions: "rw"
-        jellyfin_audiobooks_permissions: "rw"
-        jellyfin_music_permissions: "rw"
-```
-
-so that they end in `ro` instead of `rw`. Note that jellyfin will not be able to
-delete files then, which might be exactly what you want. However, you will not
-have the option to store cover art in the related folders. Always leave the
-configuration directory read/write
+With read-only mounts Jellyfin cannot delete or write metadata into the media directories; store metadata in its config directory or explicitly enable writes only where needed.
 
 ## Naming movies and TV shows
 

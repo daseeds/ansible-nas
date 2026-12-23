@@ -1,10 +1,18 @@
 ---
-- name: Stop
+- name: Stop media stack
   hosts: all
   become: true
   tasks:
-    - name: "Include {{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }} role"
+    - name: Stop qBittorrent, Sonarr, Radarr, and Jellyfin
       ansible.builtin.include_role:
-        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }}"
+        name: "{{ playbook_dir }}/../../../../roles/{{ item }}"
       vars:
-        utorrent_enabled: false
+        qbittorrent_enabled: false
+        sonarr_enabled: false
+        radarr_enabled: false
+        jellyfin_enabled: false
+      loop:
+        - qbittorrent
+        - sonarr
+        - radarr
+        - jellyfin

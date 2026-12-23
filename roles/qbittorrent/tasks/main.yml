@@ -16,7 +16,7 @@
         image: "{{ qbittorrent_image_name }}:{{ qbittorrent_image_version }}"
         pull: true
         volumes:
-          - "{{ qbittorrent_download_directory }}:/data:rw"
+          - "{{ qbittorrent_download_directory }}:/data/downloads:rw"
           - "{{ qbittorrent_config_directory }}:/config:rw"
           - "{{ torrents_root }}:/torrents:rw"
         ports:
