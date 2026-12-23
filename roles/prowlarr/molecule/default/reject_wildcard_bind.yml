@@ -1,0 +1,14 @@
+---
+- name: Reject an unsafe wildcard Prowlarr UI bind
+  block:
+    - name: Run Prowlarr validation with a wildcard bind
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../../../roles/prowlarr"
+      vars:
+        prowlarr_vpn_enabled: true
+        prowlarr_vpn_ui_bind_address: "{{ wildcard_bind_address }}"
+  rescue:
+    - name: Confirm validation rejected the wildcard bind
+      ansible.builtin.assert:
+        that:
+          - "'The Prowlarr VPN UI bind address cannot be a wildcard' in ansible_failed_result.msg"

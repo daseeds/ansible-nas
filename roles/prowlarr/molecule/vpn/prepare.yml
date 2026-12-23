@@ -1,0 +1,107 @@
+---
+- name: Prepare the controlled VPN test network
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Create the isolated VPN test network
+      community.docker.docker_network:
+        name: prowlarr-vpn-test
+        driver: bridge
+        ipam_config:
+          - subnet: 172.30.0.0/24
+            gateway: 172.30.0.1
+
+    - name: Create an egress-only network behind the test WireGuard gateway
+      community.docker.docker_network:
+        name: prowlarr-vpn-egress-test
+        driver: bridge
+        ipam_config:
+          - subnet: 172.31.0.0/24
+            gateway: 172.31.0.1
+
+    - name: Start the controlled WireGuard gateway
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-wireguard
+        image: lscr.io/linuxserver/wireguard:version-1.0.20210914-r4
+        state: started
+        capabilities:
+          - NET_ADMIN
+        sysctls:
+          net.ipv4.conf.all.src_valid_mark: "1"
+          net.ipv4.ip_forward: "1"
+        env:
+          SERVERURL: "172.30.0.2"
+          SERVERPORT: "51820"
+          PEERS: prowlarr
+          PEERDNS: "1.1.1.1"
+          INTERNAL_SUBNET: "10.13.13.0"
+          ALLOWEDIPS: "0.0.0.0/0"
+          LOG_CONFS: "false"
+        networks:
+          - name: prowlarr-vpn-test
+            ipv4_address: 172.30.0.2
+          - name: prowlarr-vpn-egress-test
+            ipv4_address: 172.31.0.2
+        restart_policy: unless-stopped
+
+    - name: Start the Sonarr API service
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-sonarr
+        image: linuxserver/sonarr:4.0.20.3014-ls10
+        state: started
+        env:
+          PUID: "1000"
+          PGID: "1000"
+          TZ: UTC
+        networks:
+          - name: prowlarr-vpn-test
+            ipv4_address: 172.30.0.10
+        restart_policy: unless-stopped
+
+    - name: Start the Radarr API service
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-radarr
+        image: linuxserver/radarr:6.4.4.10685-ls327
+        state: started
+        env:
+          PUID: "1000"
+          PGID: "1000"
+          TZ: UTC
+        networks:
+          - name: prowlarr-vpn-test
+            ipv4_address: 172.30.0.11
+        restart_policy: unless-stopped
+
+    - name: Start the controlled egress-address fixture
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-egress
+        image: traefik/whoami:v1.10.3
+        state: started
+        networks:
+          - name: prowlarr-vpn-egress-test
+            ipv4_address: 172.31.0.20
+        restart_policy: unless-stopped
+
+    - name: Start a controlled external DNS resolver that records requests
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-dns
+        image: alpine:3.20
+        command:
+          - sh
+          - -c
+          - "while :; do nc -l -u -p 53 >> /tmp/dns-queries; done"
+        state: started
+        networks:
+          - name: prowlarr-vpn-test
+            ipv4_address: 172.30.0.53
+        restart_policy: unless-stopped
+
+    - name: Start a LAN-side test client
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-lan-client
+        image: alpine:3.20
+        command: ["sh", "-c", "sleep 600"]
+        state: started
+        networks:
+          - name: prowlarr-vpn-test
+        restart_policy: unless-stopped

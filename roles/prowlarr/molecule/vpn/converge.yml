@@ -1,0 +1,35 @@
+---
+- name: Converge Prowlarr against the controlled WireGuard gateway
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Read the generated test WireGuard peer configuration
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-wireguard
+        command: cat /config/peer_prowlarr/peer_prowlarr.conf
+      register: test_wireguard_peer
+      no_log: true
+      retries: 12
+      delay: 5
+      until: test_wireguard_peer.rc == 0
+
+    - name: Start Prowlarr with the generated test peer credentials
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../../../roles/prowlarr"
+      vars:
+        prowlarr_vpn_wireguard_private_key: >-
+          {{ test_wireguard_peer.stdout
+          | regex_findall('(?m)^PrivateKey\\s*=\\s*(\\S+)') | first }}
+        prowlarr_vpn_wireguard_addresses: >-
+          {{ test_wireguard_peer.stdout
+          | regex_findall('(?m)^Address\\s*=\\s*([^,/\\s]+)') | first
+          }}/32
+        prowlarr_vpn_wireguard_public_key: >-
+          {{ test_wireguard_peer.stdout
+          | regex_findall('(?m)^PublicKey\\s*=\\s*(\\S+)') | first }}
+        prowlarr_vpn_wireguard_preshared_key: >-
+          {{ test_wireguard_peer.stdout
+          | regex_findall('(?m)^PresharedKey\\s*=\\s*(\\S+)')
+          | first | default('', true) }}
+        prowlarr_vpn_wireguard_endpoint_ip: 172.30.0.2
+        prowlarr_vpn_wireguard_endpoint_port: "51820"

@@ -8,8 +8,8 @@ sonarr_tv_directory: "{{ tv_root }}"
 sonarr_download_directory: "{{ downloads_root }}"
 
 # uid / gid
-sonarr_user_id: "0"
-sonarr_group_id: "0"
+sonarr_user_id: "{{ media_stack_user_id }}"
+sonarr_group_id: "{{ media_stack_group_id }}"
 
 # network
 sonarr_port: "8989"
@@ -18,7 +18,7 @@ sonarr_hostname: "sonarr.lan"
 # docker
 sonarr_container_name: "sonarr"
 sonarr_image_name: "linuxserver/sonarr"
-sonarr_image_version: "latest"
+sonarr_image_version: "4.0.20.3014-ls10"
 
 # specs
 sonarr_memory: 1g

@@ -1,6 +1,102 @@
 ---
 - name: Start Prowlarr
   block:
+    - name: Validate the Prowlarr VPN UI bind address
+      ansible.builtin.assert:
+        that:
+          - >-
+            prowlarr_vpn_ui_bind_address not in
+            ['0.0.0.0', '::', '::0', '0:0:0:0:0:0:0:0', '*']
+        fail_msg: >-
+          The Prowlarr VPN UI bind address cannot be a wildcard; use loopback
+          or an explicit LAN interface address.
+      when: prowlarr_vpn_enabled | bool
+
+    - name: Validate the opt-in Prowlarr VPN configuration
+      ansible.builtin.assert:
+        that:
+          - prowlarr_enabled | bool
+          - not prowlarr_available_externally | bool
+          - prowlarr_vpn_lan_subnets | length > 0
+          - "'0.0.0.0/0' not in prowlarr_vpn_lan_subnets"
+          - "'::/0' not in prowlarr_vpn_lan_subnets"
+          - prowlarr_vpn_wireguard_private_key | length > 0
+          - prowlarr_vpn_wireguard_addresses | length > 0
+          - prowlarr_vpn_wireguard_public_key | length > 0
+          - prowlarr_vpn_wireguard_endpoint_ip | length > 0
+          - prowlarr_vpn_wireguard_endpoint_port | length > 0
+        fail_msg: >-
+          Prowlarr VPN needs an enabled Prowlarr service, a LAN-only UI bind
+          address, configured LAN exceptions, and WireGuard values from Ansible
+          Vault.
+      when: prowlarr_vpn_enabled | bool
+
+    - name: Create the dedicated Prowlarr VPN Docker network
+      community.docker.docker_network:
+        name: "{{ prowlarr_vpn_network_name }}"
+        driver: bridge
+        ipam_config: "{{ prowlarr_vpn_network_ipam_config }}"
+        state: present
+      when:
+        - prowlarr_vpn_enabled | bool
+        - prowlarr_vpn_network_name != 'bridge'
+
+    - name: Create the Prowlarr VPN DNS resolver configuration directory
+      ansible.builtin.file:
+        path: "{{ prowlarr_vpn_resolv_conf_path | dirname }}"
+        state: directory
+        mode: "0755"
+      when: prowlarr_vpn_enabled | bool
+
+    - name: Configure Prowlarr to use the VPN gateway DNS resolver
+      ansible.builtin.copy:
+        dest: "{{ prowlarr_vpn_resolv_conf_path }}"
+        content: |
+          nameserver 127.0.0.1
+          options timeout:2 attempts:2
+        owner: root
+        group: root
+        mode: "0644"
+      when: prowlarr_vpn_enabled | bool
+
+    - name: Start the dedicated Prowlarr Proton WireGuard gateway
+      community.docker.docker_container:
+        name: "{{ prowlarr_vpn_gateway_container_name }}"
+        image: "{{ prowlarr_vpn_image_name }}:{{ prowlarr_vpn_image_version }}"
+        pull: true
+        state: started
+        restart_policy: unless-stopped
+        memory: "{{ prowlarr_vpn_memory }}"
+        capabilities:
+          - NET_ADMIN
+        devices:
+          - /dev/net/tun:/dev/net/tun
+        sysctls:
+          net.ipv4.conf.all.src_valid_mark: "1"
+        network_mode: "{{ 'bridge' if prowlarr_vpn_network_name == 'bridge' else omit }}"
+        networks: "{{ [{'name': prowlarr_vpn_network_name}] if prowlarr_vpn_network_name != 'bridge' else omit }}"
+        ports:
+          - "{{ prowlarr_vpn_ui_bind_address }}:{{ prowlarr_port }}:9696"
+        env:
+          TZ: "{{ ansible_nas_timezone }}"
+          VPN_SERVICE_PROVIDER: custom
+          VPN_TYPE: wireguard
+          WIREGUARD_PRIVATE_KEY: "{{ prowlarr_vpn_wireguard_private_key }}"
+          WIREGUARD_ADDRESSES: "{{ prowlarr_vpn_wireguard_addresses }}"
+          WIREGUARD_PUBLIC_KEY: "{{ prowlarr_vpn_wireguard_public_key }}"
+          WIREGUARD_PRESHARED_KEY: "{{ prowlarr_vpn_wireguard_preshared_key }}"
+          WIREGUARD_ENDPOINT_IP: "{{ prowlarr_vpn_wireguard_endpoint_ip }}"
+          WIREGUARD_ENDPOINT_PORT: "{{ prowlarr_vpn_wireguard_endpoint_port | string }}"
+          WIREGUARD_ALLOWED_IPS: "{{ prowlarr_vpn_wireguard_allowed_ips }}"
+          FIREWALL: "on"
+          FIREWALL_OUTBOUND_SUBNETS: "{{ prowlarr_vpn_lan_subnets | join(',') }}"
+          FIREWALL_INPUT_PORTS: "9696"
+          DNS_ADDRESS: "127.0.0.1"
+      no_log: true
+      when:
+        - prowlarr_vpn_enabled | bool
+        - prowlarr_enabled | bool
+
     - name: Create Prowlarr Directories
       ansible.builtin.file:
         path: "{{ item }}"
@@ -14,9 +110,9 @@
         image: "{{ prowlarr_image_name }}:{{ prowlarr_image_version }}"
         pull: true
         volumes:
-          - "{{ prowlarr_data_directory }}:/config:rw"
-        ports:
-          - "{{ prowlarr_port }}:9696"
+          - "{{ [prowlarr_data_directory ~ ':/config:rw'] + ([prowlarr_vpn_resolv_conf_path ~ ':/etc/resolv.conf:ro'] if prowlarr_vpn_enabled | bool else []) }}"
+        ports: "{{ omit if prowlarr_vpn_enabled | bool else [prowlarr_port ~ ':9696'] }}"
+        network_mode: "{{ 'container:' ~ prowlarr_vpn_gateway_container_name if prowlarr_vpn_enabled | bool else 'bridge' }}"
         env:
           TZ: "{{ ansible_nas_timezone }}"
           PUID: "{{ prowlarr_user_id }}"
@@ -45,3 +141,18 @@
         name: "{{ prowlarr_container_name }}"
         state: absent
   when: prowlarr_enabled is false
+
+- name: Stop the Prowlarr VPN gateway when it is disabled
+  community.docker.docker_container:
+    name: "{{ prowlarr_vpn_gateway_container_name }}"
+    state: absent
+  when:
+    - not prowlarr_vpn_enabled | bool or not prowlarr_enabled | bool
+
+- name: Remove the dedicated Prowlarr VPN network when it is disabled
+  community.docker.docker_network:
+    name: "{{ prowlarr_vpn_network_name }}"
+    state: absent
+  when:
+    - not prowlarr_vpn_enabled | bool or not prowlarr_enabled | bool
+    - prowlarr_vpn_network_name != 'bridge'

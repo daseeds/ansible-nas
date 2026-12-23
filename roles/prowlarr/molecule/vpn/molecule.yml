@@ -1,0 +1,34 @@
+---
+provisioner:
+  playbooks:
+    prepare: prepare.yml
+    converge: converge.yml
+    cleanup: cleanup.yml
+  inventory:
+    group_vars:
+      all:
+        prowlarr_enabled: true
+        prowlarr_vpn_enabled: true
+        prowlarr_vpn_gateway_container_name: prowlarr-vpn
+        prowlarr_vpn_image_version: v3.40.0
+        prowlarr_vpn_network_name: prowlarr-vpn-test
+        prowlarr_vpn_lan_subnets:
+          - 172.30.0.10/32
+          - 172.30.0.11/32
+        prowlarr_vpn_ui_bind_address: 127.0.0.1
+        prowlarr_port: "19696"
+        prowlarr_vpn_network_ipam_config:
+          - subnet: 172.30.0.0/24
+            gateway: 172.30.0.1
+scenario:
+  name: vpn
+  test_sequence:
+    - syntax
+    - create
+    - prepare
+    - converge
+    - verify
+    - cleanup
+    - destroy
+verifier:
+  name: ansible

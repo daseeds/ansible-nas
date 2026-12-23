@@ -5,10 +5,59 @@
   tasks:
     - ansible.builtin.include_vars:
         file: ../../defaults/main.yml
+        name: prowlarr_role_defaults
+
+    - name: Verify the VPN gateway is opt-in by default
+      ansible.builtin.assert:
+        that:
+          - prowlarr_role_defaults.prowlarr_vpn_enabled is false
+          - prowlarr_role_defaults.prowlarr_vpn_ui_bind_address == '127.0.0.1'
+
+    - name: Test that wildcard UI binds are rejected
+      ansible.builtin.include_tasks: reject_wildcard_bind.yml
+      loop:
+        - "0.0.0.0"
+        - "::"
+        - "::0"
+        - "0:0:0:0:0:0:0:0"
+        - "*"
+      loop_control:
+        loop_var: wildcard_bind_address
+
+    - name: Confirm no VPN gateway was created
+      community.docker.docker_container_info:
+        name: prowlarr-vpn
+      register: vpn_gateway
+
+    - name: Check that the ordinary Prowlarr container stays on the default network
+      community.docker.docker_container_info:
+        name: prowlarr
+      register: prowlarr
+
+    - name: Assert direct networking remains the default
+      ansible.builtin.assert:
+        that:
+          - not vpn_gateway.exists
+          - prowlarr.container.HostConfig.NetworkMode == 'bridge'
+          - prowlarr.container.HostConfig.PortBindings['9696/tcp'][0].HostPort == '9696'
+
+    - name: Verify Prowlarr uses the shared non-root media identity by default
+      ansible.builtin.assert:
+        that:
+          - media_stack_user_id | int > 0
+          - media_stack_group_id | int > 0
+          - >-
+            prowlarr.container.Config.Env
+            | select('equalto', 'PUID=' ~ (media_stack_user_id | string))
+            | list | length == 1
+          - >-
+            prowlarr.container.Config.Env
+            | select('equalto', 'PGID=' ~ (media_stack_group_id | string))
+            | list | length == 1
 
     - name: Get prowlarr container state
       community.docker.docker_container:
-        name: "{{ prowlarr_container_name }}"
+        name: prowlarr
       register: result
 
     - name: Check if prowlarr containers are running
@@ -16,3 +65,5 @@
         that:
           - result.container['State']['Status'] == "running"
           - result.container['State']['Restarting'] == false
+          - result.container['Config']['Image'] == prowlarr_expected_image
+          - prowlarr_image_version not in ["latest", "nightly", "develop"]

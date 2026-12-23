@@ -1,6 +1,15 @@
 ---
 - name: Start qBittorrent
   block:
+    - name: Validate qBittorrent's shared media data root
+      ansible.builtin.assert:
+        that:
+          - media_stack_data_root is match('^/')
+          - qbittorrent_download_directory == media_stack_data_root ~ '/downloads'
+        fail_msg: >-
+          qBittorrent's downloads directory must be /downloads beneath
+          media_stack_data_root because the shared host parent is mounted at /data.
+
     - name: Create qBittorrent Directories
       ansible.builtin.file:
         path: "{{ item }}"
@@ -16,18 +25,28 @@
         image: "{{ qbittorrent_image_name }}:{{ qbittorrent_image_version }}"
         pull: true
         volumes:
-          - "{{ qbittorrent_download_directory }}:/data:rw"
+          - "{{ media_stack_data_root }}:/data:rw"
           - "{{ qbittorrent_config_directory }}:/config:rw"
           - "{{ torrents_root }}:/torrents:rw"
-        ports:
-          - "{{ qbittorrent_port_http }}:{{ qbittorrent_port_http }}"
+        ports: >-
+          {{
+            [qbittorrent_port_http ~ ':' ~ qbittorrent_port_http]
+            + (
+              [
+                (qbittorrent_peer_port | string) ~ ':' ~ (qbittorrent_peer_port | string) ~ '/tcp',
+                (qbittorrent_peer_port | string) ~ ':' ~ (qbittorrent_peer_port | string) ~ '/udp'
+              ]
+              if qbittorrent_peer_port_enabled else []
+            )
+          }}
         env:
           TZ: "{{ ansible_nas_timezone }}"
           PUID: "{{ qbittorrent_user_id }}"
           PGID: "{{ qbittorrent_group_id }}"
           WEBUI_PORT: "{{ qbittorrent_port_http }}"
           WEBUI_ADDRESS: "0.0.0.0"
-          WEBUI_EXTERNAL_ACCESS: "true"          
+          WEBUI_EXTERNAL_ACCESS: "true"
+          TORRENTING_PORT: "{{ qbittorrent_peer_port | string if qbittorrent_peer_port_enabled else omit }}"
         restart_policy: unless-stopped
         memory: "{{ qbittorrent_memory }}"
         labels:

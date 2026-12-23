@@ -1,0 +1,218 @@
+---
+- name: Verify the Prowlarr VPN gateway boundary
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Start a probe sharing Prowlarr's gateway namespace
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-probe
+        image: alpine:3.20
+        command: ["sh", "-c", "sleep 600"]
+        state: started
+        network_mode: container:prowlarr-vpn
+        restart_policy: unless-stopped
+
+    - name: Inspect the VPN gateway
+      community.docker.docker_container_info:
+        name: prowlarr-vpn
+      register: vpn_gateway
+
+    - name: Inspect Prowlarr
+      community.docker.docker_container_info:
+        name: prowlarr
+      register: prowlarr
+
+    - name: Check that the gateway has the fail-closed firewall configuration
+      ansible.builtin.assert:
+        that:
+          - vpn_gateway.exists
+          - vpn_gateway.container.State.Running
+          - vpn_gateway.container.Config.Env | select('equalto', 'FIREWALL=on') | list | length == 1
+          - vpn_gateway.container.Config.Env | select('equalto', 'FIREWALL_OUTBOUND_SUBNETS=172.30.0.10/32,172.30.0.11/32') | list | length == 1
+          - "'NET_ADMIN' in vpn_gateway.container.HostConfig.CapAdd"
+          - vpn_gateway.container.HostConfig.Devices | selectattr('PathOnHost', 'equalto', '/dev/net/tun') | list | length == 1
+          - vpn_gateway.container.HostConfig.PortBindings['9696/tcp'][0].HostIp == '127.0.0.1'
+          - vpn_gateway.container.HostConfig.PortBindings['9696/tcp'][0].HostPort == '19696'
+          - vpn_gateway.container.HostConfig.NetworkMode != 'host'
+          - prowlarr.exists
+          - prowlarr.container.HostConfig.NetworkMode == 'container:prowlarr-vpn'
+          - not prowlarr.container.HostConfig.PortBindings
+          - prowlarr.container.Mounts | selectattr('Destination', 'equalto', '/etc/resolv.conf') | list | length == 1
+
+    - name: Read Sonarr's generated test API key
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-sonarr
+        command:
+          - sh
+          - -c
+          - "grep -o '<ApiKey>[^<]*' /config/config.xml | cut -d '>' -f 2"
+      register: sonarr_api_key
+      no_log: true
+      retries: 12
+      delay: 5
+      until: sonarr_api_key.rc == 0 and sonarr_api_key.stdout | length > 0
+
+    - name: Request Sonarr's /api/v3/system/status from Prowlarr's gateway path
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-probe
+        command:
+          - wget
+          - -q
+          - -T
+          - "5"
+          - -O
+          - "-"
+          - "--header=X-Api-Key:{{ sonarr_api_key.stdout }}"
+          - http://172.30.0.10:8989/api/v3/system/status
+      register: sonarr_api
+      no_log: true
+      failed_when: sonarr_api.rc != 0
+      retries: 12
+      delay: 5
+      until: sonarr_api.rc == 0
+
+    - name: Assert Sonarr's /api/v3/system/status response
+      ansible.builtin.assert:
+        that:
+          - "'Sonarr' in sonarr_api.stdout"
+
+    - name: Read Radarr's generated test API key
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-radarr
+        command:
+          - sh
+          - -c
+          - "grep -o '<ApiKey>[^<]*' /config/config.xml | cut -d '>' -f 2"
+      register: radarr_api_key
+      no_log: true
+      retries: 12
+      delay: 5
+      until: radarr_api_key.rc == 0 and radarr_api_key.stdout | length > 0
+
+    - name: Request Radarr's /api/v3/system/status from Prowlarr's gateway path
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-probe
+        command:
+          - wget
+          - -q
+          - -T
+          - "5"
+          - -O
+          - "-"
+          - "--header=X-Api-Key:{{ radarr_api_key.stdout }}"
+          - http://172.30.0.11:7878/api/v3/system/status
+      register: radarr_api
+      no_log: true
+      failed_when: radarr_api.rc != 0
+      retries: 12
+      delay: 5
+      until: radarr_api.rc == 0
+
+    - name: Assert Radarr's /api/v3/system/status response
+      ansible.builtin.assert:
+        that:
+          - "'Radarr' in radarr_api.stdout"
+
+    - name: Confirm the request egresses through the controlled WireGuard gateway
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-probe
+        command: wget -q -T 10 -O - http://172.31.0.20/
+      register: tunneled_egress
+      failed_when: tunneled_egress.rc != 0
+      retries: 12
+      delay: 5
+      until: tunneled_egress.rc == 0
+
+    - name: Assert the egress fixture observes the WireGuard gateway address
+      ansible.builtin.assert:
+        that:
+          - "'RemoteAddr: 172.31.0.2:' in tunneled_egress.stdout"
+
+    - name: Stop the controlled WireGuard exit gateway
+      community.docker.docker_container:
+        name: prowlarr-vpn-test-wireguard
+        state: stopped
+
+    - name: Request Sonarr's /api/v3/system/status while the tunnel is down
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-probe
+        command:
+          - wget
+          - -q
+          - -T
+          - "5"
+          - -O
+          - "-"
+          - "--header=X-Api-Key:{{ sonarr_api_key.stdout }}"
+          - http://172.30.0.10:8989/api/v3/system/status
+      register: sonarr_api_while_down
+      no_log: true
+      failed_when: sonarr_api_while_down.rc != 0
+
+    - name: Assert Sonarr's API route remains reachable without the tunnel
+      ansible.builtin.assert:
+        that:
+          - "'Sonarr' in sonarr_api_while_down.stdout"
+
+    - name: Request Radarr's /api/v3/system/status while the tunnel is down
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-probe
+        command:
+          - wget
+          - -q
+          - -T
+          - "5"
+          - -O
+          - "-"
+          - "--header=X-Api-Key:{{ radarr_api_key.stdout }}"
+          - http://172.30.0.11:7878/api/v3/system/status
+      register: radarr_api_while_down
+      no_log: true
+      failed_when: radarr_api_while_down.rc != 0
+
+    - name: Assert Radarr's API route remains reachable without the tunnel
+      ansible.builtin.assert:
+        that:
+          - "'Radarr' in radarr_api_while_down.stdout"
+
+    - name: Attempt HTTP egress after the tunnel has gone down
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-probe
+        command: wget -q -T 3 -O - http://172.31.0.20/
+      register: blocked_egress
+      failed_when: blocked_egress.rc == 0
+      changed_when: false
+
+    - name: Attempt DNS directly to the controlled external resolver while down
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-probe
+        command: nslookup -timeout=1 -retry=1 prowlarr-vpn-leak.test 172.30.0.53
+      register: blocked_dns
+      failed_when: blocked_dns.rc == 0
+      changed_when: false
+
+    - name: Verify the external resolver received no leaked DNS request
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-dns
+        command: sh -c 'test ! -s /tmp/dns-queries'
+      register: dns_leak_check
+      failed_when: dns_leak_check.rc != 0
+      changed_when: false
+
+    - name: Confirm Prowlarr responds to a LAN-side UI request
+      community.docker.docker_container_exec:
+        container: prowlarr-vpn-test-lan-client
+        command: >-
+          wget -q -T 10 -O -
+          http://{{ vpn_gateway.container.NetworkSettings.Networks['prowlarr-vpn-test'].IPAddress }}:9696/ping
+      register: prowlarr_ui
+      failed_when: prowlarr_ui.rc != 0
+      retries: 12
+      delay: 5
+      until: prowlarr_ui.rc == 0
+
+    - name: Confirm Prowlarr is not in the unrelated qBittorrent network path
+      ansible.builtin.assert:
+        that:
+          - vpn_gateway.container.HostConfig.NetworkMode != 'container:qbittorrent'
+          - prowlarr.container.HostConfig.NetworkMode == 'container:prowlarr-vpn'

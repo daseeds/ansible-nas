@@ -12,6 +12,81 @@ Set `prowlarr_enabled: true` in your `/inventories/[my inventory]/group_vars/nas
 
 The Prowlarr web interface can be found at `http://ansible_nas_host_or_ip:9696` by default
 
+### Optional Proton WireGuard egress
+
+The optional VPN gateway routes **only Prowlarr** through Proton. qBittorrent,
+the NAS host, and other containers keep their normal network path. The gateway
+blocks internet and DNS egress unless the WireGuard tunnel is up. Prowlarr's
+UI port is published on `prowlarr_vpn_ui_bind_address` only; set this to a
+LAN-only address and keep `prowlarr_available_externally: false`. Its safe
+default is `127.0.0.1`, which is reachable only from the NAS host. For LAN
+access, explicitly set the bind to the NAS's LAN interface address; wildcard
+addresses (`0.0.0.0`, any all-zero IPv6 form, or `*`) are rejected.
+
+To opt in, set these values in
+`inventories/[my inventory]/group_vars/nas.yml`:
+
+```yaml
+prowlarr_vpn_enabled: true
+prowlarr_vpn_ui_bind_address: 192.168.1.20 # The NAS host's LAN address
+prowlarr_vpn_lan_subnets:
+  - 192.168.1.0/24 # Restrict to the subnet containing Sonarr/Radarr
+```
+
+Replace the example address and subnet with the actual LAN values. Keep the
+exception as narrow as practical; it permits direct connections from Prowlarr
+to that local subnet. Configure Sonarr and Radarr with LAN-reachable addresses.
+The role does not assume a LAN subnet and fails validation if none is supplied.
+
+Store the WireGuard values from a Proton-generated WireGuard configuration in
+an Ansible Vault-encrypted group-vars file. Do not put these values in ordinary
+inventory or commit them:
+
+```sh
+mkdir -p inventories/[my inventory]/group_vars/nas
+ansible-vault create inventories/[my inventory]/group_vars/nas/vault.yml
+```
+
+Add these keys to the encrypted file (replace each placeholder with the
+matching value from the Proton configuration):
+
+```yaml
+vault_prowlarr_vpn_wireguard_private_key: "REPLACE_WITH_PRIVATE_KEY"
+vault_prowlarr_vpn_wireguard_addresses: "REPLACE_WITH_INTERFACE_ADDRESS"
+vault_prowlarr_vpn_wireguard_public_key: "REPLACE_WITH_SERVER_PUBLIC_KEY"
+vault_prowlarr_vpn_wireguard_endpoint_ip: "REPLACE_WITH_SERVER_IP"
+vault_prowlarr_vpn_wireguard_endpoint_port: "REPLACE_WITH_SERVER_PORT"
+```
+
+If the Proton configuration includes a preshared key, also add
+`vault_prowlarr_vpn_wireguard_preshared_key` to the encrypted file. Otherwise
+leave it unset.
+
+The endpoint must be an IP address so tunnel setup does not depend on direct
+DNS. Apply the configuration with the canonical `nas-reorder.yml` playbook and
+your usual Vault password option. The gateway uses a pinned Gluetun image;
+upgrade it deliberately by overriding `prowlarr_vpn_image_version`.
+
+### Manual acceptance check
+
+After deployment, verify the Prowlarr public egress address is a Proton address
+and differs from the NAS's ordinary public route. If LAN UI access is required,
+first configure an explicit LAN interface bind address, then confirm the UI is
+reachable there at `http://<LAN-address>:9696`. Confirm Sonarr/Radarr API
+connections still work and qBittorrent and the NAS host retain their ordinary
+egress address.
+
+To test fail-closed behavior without stopping the gateway container, temporarily
+block UDP traffic from the NAS to the configured WireGuard endpoint using the
+operator-managed firewall. While the tunnel is unavailable, confirm Prowlarr
+cannot resolve or reach public internet services, while the LAN UI and local
+Sonarr/Radarr APIs remain reachable. Restore the firewall rule afterward and
+confirm Proton egress recovers. Do not add a router port-forward or expose the
+Prowlarr UI publicly.
+
 ## Specific Configuration
 
 For comprehensive configuration instructions see the [Prowlarr wiki](https://wiki.servarr.com/prowlarr) or [Prowlarr Github page](https://github.com/Prowlarr/Prowlarr)
+
+The selected Prowlarr image tag and operator-controlled update process are
+documented in [Media stack image updates](../media-stack-image-updates.md).

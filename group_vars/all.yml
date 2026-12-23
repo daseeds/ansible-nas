@@ -38,6 +38,10 @@ samba_shares_root: /mnt/Volume3
 # Where stuff downloaded will be stored
 downloads_root: "{{ samba_shares_root }}/downloads"
 
+# Shared host parent mounted at /data in qBittorrent, Sonarr, and Radarr.
+# Keep the three media directories directly beneath this path.
+media_stack_data_root: "{{ samba_shares_root }}"
+
 # Where your movies are stored
 movies_root: "{{ samba_shares_root }}/movies"
 
@@ -73,6 +77,11 @@ code_root: "{{ samba_shares_root }}/code"
 
 # Where roms are stored
 roms_root: "{{ samba_shares_root }}/roms"
+
+# Shared non-root identity for media services. Override in inventory after
+# checking the existing host ownership and permissions.
+media_stack_user_id: "1000"
+media_stack_group_id: "1000"
 
 # Where video and audio recordings are stored
 recordings_root: "{{ samba_shares_root }}/recordings"

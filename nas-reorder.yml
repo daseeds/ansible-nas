@@ -41,6 +41,10 @@
         - ansible-nas-docker
         - ansible-nas
 
+    - role: tv_endpoint
+      tags:
+        - tv_endpoint
+
     ###
     ### Stacks
     ###
@@ -187,6 +191,14 @@
       tags:
         - hello_world
 
+    - role: matter
+      tags:
+        - matter
+
+    - role: zwavejs
+      tags:
+        - zwavejs
+
     - role: homeassistant
       tags:
         - homeassistant
@@ -298,6 +310,10 @@
     - role: nextcloud
       tags:
         - nextcloud
+
+    - role: nextcloud_aio
+      tags:
+        - nextcloud_aio
 
     - role: nomad
       tags:
@@ -481,6 +497,12 @@
       tags:
         - newt
 
+    - role: musicassistant
+      tags:
+        - musicassistant
+    - role: xyops
+      tags:
+        - xyops
   ## Backup
     - role: roles-ansible.restic
       tags: restic

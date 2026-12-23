@@ -1,6 +1,30 @@
 ---
 provisioner:
+  playbooks:
+    converge: converge.yml
   inventory:
     group_vars:
       all:
-        utorrent_enabled: true
+        qbittorrent_enabled: true
+        sonarr_enabled: true
+        radarr_enabled: true
+        jellyfin_enabled: true
+        media_stack_user_id: "1000"
+        media_stack_group_id: "2000"
+        sonarr_user_id: "1100"
+scenario:
+  test_sequence:
+    - cleanup
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - side_effect
+    - verify verify_peer_port_enabled.yml
+    - side_effect side_effect_stopped.yml
+    - verify verify_stopped.yml
+    - cleanup
+    - destroy
