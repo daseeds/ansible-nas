@@ -41,6 +41,20 @@
           - prowlarr.container.HostConfig.NetworkMode == 'bridge'
           - prowlarr.container.HostConfig.PortBindings['9696/tcp'][0].HostPort == '9696'
 
+    - name: Verify Prowlarr uses the shared non-root media identity by default
+      ansible.builtin.assert:
+        that:
+          - media_stack_user_id | int > 0
+          - media_stack_group_id | int > 0
+          - >-
+            prowlarr.container.Config.Env
+            | select('equalto', 'PUID=' ~ (media_stack_user_id | string))
+            | list | length == 1
+          - >-
+            prowlarr.container.Config.Env
+            | select('equalto', 'PGID=' ~ (media_stack_group_id | string))
+            | list | length == 1
+
     - name: Get prowlarr container state
       community.docker.docker_container:
         name: prowlarr

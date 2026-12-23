@@ -8,8 +8,8 @@ prowlarr_data_directory: "{{ docker_home }}/prowlarr/config"
 prowlarr_vpn_resolv_conf_path: "{{ docker_home }}/prowlarr-vpn/resolv.conf"
 
 # uid / gid
-prowlarr_user_id: "0"
-prowlarr_group_id: "0"
+prowlarr_user_id: "{{ media_stack_user_id }}"
+prowlarr_group_id: "{{ media_stack_group_id }}"
 
 # network
 prowlarr_port: "9696"

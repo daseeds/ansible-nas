@@ -38,3 +38,10 @@ getfacl /path/to/downloads /path/to/movies /path/to/tv
 ```
 
 Replace `1000` with the configured media UID/GID. Confirm that these IDs can write downloads and can create and rename files in the relevant library directories for imports. Jellyfin needs read access only unless a library's write override is enabled. Account for existing ACLs and the ownership of files already present; directory access alone does not guarantee access to every existing file. Do not apply a recursive `chown` as part of deployment. If permissions need migration, plan and review that separately before enabling the roles.
+
+Also review the existing application config directories for qBittorrent, Sonarr,
+Radarr, Jellyfin, and Prowlarr before switching their container identities.
+Config files may still be owned by a previous UID/GID and may need an
+operator-planned permission or ownership adjustment for the new identity. The
+deployment does not recursively change config-directory ownership; review and
+perform any required migration separately.
