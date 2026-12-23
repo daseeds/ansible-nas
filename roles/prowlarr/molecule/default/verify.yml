@@ -3,12 +3,9 @@
   hosts: all
   gather_facts: false
   tasks:
-    - ansible.builtin.include_vars:
-        file: ../../defaults/main.yml
-
     - name: Get prowlarr container state
       community.docker.docker_container:
-        name: "{{ prowlarr_container_name }}"
+        name: prowlarr
       register: result
 
     - name: Check if prowlarr containers are running
@@ -16,3 +13,5 @@
         that:
           - result.container['State']['Status'] == "running"
           - result.container['State']['Restarting'] == false
+          - result.container['Config']['Image'] == prowlarr_expected_image
+          - prowlarr_image_version not in ["latest", "nightly", "develop"]

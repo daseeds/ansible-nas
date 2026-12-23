@@ -15,3 +15,6 @@ The Prowlarr web interface can be found at `http://ansible_nas_host_or_ip:9696` 
 ## Specific Configuration
 
 For comprehensive configuration instructions see the [Prowlarr wiki](https://wiki.servarr.com/prowlarr) or [Prowlarr Github page](https://github.com/Prowlarr/Prowlarr)
+
+The selected Prowlarr image tag and operator-controlled update process are
+documented in [Media stack image updates](../media-stack-image-updates.md).

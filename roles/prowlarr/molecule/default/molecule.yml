@@ -4,3 +4,6 @@ provisioner:
     group_vars:
       all:
         prowlarr_enabled: true
+        prowlarr_image_name: ghcr.io/linuxserver/prowlarr
+        prowlarr_image_version: "3.0.2.5780-ls169"
+        prowlarr_expected_image: "ghcr.io/linuxserver/prowlarr:3.0.2.5780-ls169"

@@ -20,7 +20,7 @@ sonarr_hostname: "sonarr.lan"
 # docker
 sonarr_container_name: "sonarr"
 sonarr_image_name: "linuxserver/sonarr"
-sonarr_image_version: "latest"
+sonarr_image_version: "4.0.20.3014-ls10"
 
 # specs
 sonarr_memory: 1g

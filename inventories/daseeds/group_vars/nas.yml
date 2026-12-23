@@ -222,7 +222,9 @@ samba_netbios_name: "{{ ansible_nas_hostname }}"
 
 # Applications
 jellyfin_enabled: true
+jellyfin_image_version: "10.11.10"
 radarr_enabled: true
+radarr_image_version: "6.4.4.10685-ls327"
 overseerr_enabled: false
 bazarr_enabled: true
 homeassistant_enabled: true
@@ -239,10 +241,12 @@ flaresolverr_enabled: true
 utorrent_enabled: false
 qbittorrent_enabled: true
 prowlarr_enabled: true
+prowlarr_image_version: "3.1.0"
 lidarr_enabled: true
 jellyseerr_enabled: false
 seer_enabled: true
 sonarr_enabled: true
+sonarr_image_version: "4.0.20.3014-ls10"
 musicassistant_enabled: true
 xyops_enabled: true
 xyops_hostname: "xyops.lan"
