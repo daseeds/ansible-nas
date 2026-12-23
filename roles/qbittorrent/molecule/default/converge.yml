@@ -3,18 +3,6 @@
   hosts: all
   become: true
   tasks:
-    - name: Seed the legacy qBittorrent download path
-      ansible.builtin.file:
-        path: "{{ docker_home }}/qbittorrent/config/qBittorrent"
-        state: directory
-
-    - name: Write a legacy qBittorrent default save path
-      ansible.builtin.copy:
-        dest: "{{ docker_home }}/qbittorrent/config/qBittorrent/qBittorrent.conf"
-        content: |
-          Session\DefaultSavePath=/data
-        mode: "0644"
-
     - name: Start qBittorrent, Sonarr, Radarr, and Jellyfin
       ansible.builtin.include_role:
         name: "{{ playbook_dir }}/../../../../roles/{{ item }}"

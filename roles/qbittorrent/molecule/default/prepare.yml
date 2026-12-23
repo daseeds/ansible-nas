@@ -1,0 +1,18 @@
+---
+- ansible.builtin.import_playbook: ../../../../tests/molecule/resources/playbooks/prepare.yml
+
+- name: Seed the legacy qBittorrent save path once before convergence
+  hosts: all
+  become: true
+  tasks:
+    - name: Create the qBittorrent configuration directory
+      ansible.builtin.file:
+        path: "{{ docker_home }}/qbittorrent/config/qBittorrent"
+        state: directory
+
+    - name: Write a legacy qBittorrent default save path
+      ansible.builtin.copy:
+        dest: "{{ docker_home }}/qbittorrent/config/qBittorrent/qBittorrent.conf"
+        content: |
+          Session\DefaultSavePath=/data
+        mode: "0644"

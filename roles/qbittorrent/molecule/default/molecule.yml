@@ -1,6 +1,7 @@
 ---
 provisioner:
   playbooks:
+    prepare: prepare.yml
     converge: converge.yml
   inventory:
     group_vars:
