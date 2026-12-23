@@ -35,10 +35,21 @@
     - name: Verify download and library paths are shared under /data
       ansible.builtin.assert:
         that:
+          - qbittorrent_peer_port_enabled is false
           - qbittorrent_info.container.State.Status == "running"
+          - qbittorrent_info.container.State.Restarting == false
           - sonarr_info.container.State.Status == "running"
           - radarr_info.container.State.Status == "running"
           - jellyfin_info.container.State.Status == "running"
+          - >-
+            'WEBUI_PORT=' ~ qbittorrent_port_http
+            in qbittorrent_info.container.Config.Env
+          - >-
+            qbittorrent_info.container['NetworkSettings']['Ports']
+            [qbittorrent_port_http + '/tcp'][0]['HostPort']
+            == qbittorrent_port_http
+          - qbittorrent_info.container.NetworkSettings.Ports.get('6881/tcp') is none
+          - qbittorrent_info.container.NetworkSettings.Ports.get('6881/udp') is none
           - >-
             (qbittorrent_info.container.Mounts
             | selectattr('Destination', 'equalto', '/data/downloads')

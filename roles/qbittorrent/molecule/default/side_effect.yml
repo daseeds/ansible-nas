@@ -1,18 +1,12 @@
 ---
-- name: Stop media stack
+- name: Enable the peer port
   hosts: all
   become: true
   tasks:
-    - name: Stop qBittorrent, Sonarr, Radarr, and Jellyfin
+    - name: Enable the configured qBittorrent peer port
       ansible.builtin.include_role:
-        name: "{{ playbook_dir }}/../../../../roles/{{ item }}"
+        name: qbittorrent
       vars:
-        qbittorrent_enabled: false
-        sonarr_enabled: false
-        radarr_enabled: false
-        jellyfin_enabled: false
-      loop:
-        - qbittorrent
-        - sonarr
-        - radarr
-        - jellyfin
+        qbittorrent_enabled: true
+        qbittorrent_peer_port_enabled: true
+        qbittorrent_peer_port: "49000"
