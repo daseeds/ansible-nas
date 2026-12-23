@@ -18,7 +18,7 @@ parameters you can edit such as `movies_root`, `tv_root` or `music_root` lower d
 
 The Jellyfin web interface is published on port `8096` by default. Configure `jellyfin_port_http` to change the host port.
 
-Jellyfin's media-library mounts are read-only by default. The media folders are configurable with `movies_root`, `tv_root`, `music_root`, `photos_root`, `books_root`, and `audiobooks_root`. To opt into write access for a particular library, set its `jellyfin_*_permissions` inventory variable to `"rw"` (for example, `jellyfin_movies_permissions: "rw"`). Keep the config directory read/write. See [media paths and permissions](../download-tools/media-stack.md#preflight-host-permissions) before changing the container IDs or permissions.
+Jellyfin's media-library mounts are read-only by default. The media folders are configurable with `movies_root`, `tv_root`, `music_root`, `photos_root`, `books_root`, and `audiobooks_root`. To opt into write access for a particular library, set its `jellyfin_*_permissions` inventory variable to `"rw"` (for example, `jellyfin_movies_permissions: "rw"`). Keep the config directory read/write. See [media paths and permissions](/docs/applications/download-tools/media-stack/#preflight-host-permissions) before changing the container IDs or permissions.
 
 With read-only mounts Jellyfin cannot delete or write metadata into the media directories; store metadata in its config directory or explicitly enable writes only where needed.
 

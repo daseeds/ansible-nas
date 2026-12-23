@@ -32,7 +32,7 @@ settings. Before deploying this mount change, set qBittorrent's default save
 path to `/data/downloads` and review existing torrent paths. The old layout
 mounted only downloads at `/data`; the new `/data` root exposes all three
 directories. See [media paths and
-permissions](./media-stack.md#preflight-host-permissions) before enabling the
+permissions](/docs/applications/download-tools/media-stack/#preflight-host-permissions) before enabling the
 role.
 
 ## Incoming peer connections

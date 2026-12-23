@@ -18,6 +18,6 @@ Radarr uses `/data/downloads` for completed qBittorrent downloads and `/data/mov
 
 Configure qBittorrent's default save path as `/data/downloads` so the path it reports is also mounted in Radarr. No Remote Path Mapping is needed when both applications use these defaults. Set Radarr's root folder to `/data/movies`.
 
-Before enabling the role, check that the configured non-root media UID/GID can read and write the host download and movie directories. See [media paths and permissions](./media-stack.md#preflight-host-permissions). Existing host data is not recursively re-owned.
+Before enabling the role, check that the configured non-root media UID/GID can read and write the host download and movie directories. See [media paths and permissions](/docs/applications/download-tools/media-stack/#preflight-host-permissions). Existing host data is not recursively re-owned.
 
 Comprehensive setup information can be found on the [Radarr GitHub wiki](https://github.com/Radarr/Radarr/wiki/Setup-Guide)
