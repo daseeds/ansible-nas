@@ -6,13 +6,13 @@
     - ansible.builtin.include_vars:
         file: ../../defaults/main.yml
 
-    - name: Try and stop and remove utorrent
+    - name: Confirm qBittorrent is absent after disabling the role
       community.docker.docker_container:
-        name: "{{ utorrent_container_name }}"
+        name: "{{ qbittorrent_container_name }}"
         state: absent
       register: result
 
-    - name: Check if utorrent is stopped
+    - name: Check qBittorrent is stopped
       ansible.builtin.assert:
         that:
           - not result.changed

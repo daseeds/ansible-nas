@@ -3,4 +3,20 @@ provisioner:
   inventory:
     group_vars:
       all:
-        utorrent_enabled: true
+        qbittorrent_enabled: true
+scenario:
+  test_sequence:
+    - cleanup
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - side_effect
+    - verify verify_peer_port_enabled.yml
+    - side_effect side_effect_stopped.yml
+    - verify verify_stopped.yml
+    - cleanup
+    - destroy
