@@ -4,3 +4,6 @@ provisioner:
     group_vars:
       all:
         radarr_enabled: true
+        radarr_image_name: linuxserver/radarr
+        radarr_image_version: "6.0.4.10291-ls295"
+        radarr_expected_image: "linuxserver/radarr:6.0.4.10291-ls295"

@@ -6,13 +6,18 @@
     - ansible.builtin.include_vars:
         file: ../../defaults/main.yml
 
-    - name: Get utorrent container state
-      community.docker.docker_container:
-        name: "{{ utorrent_container_name }}"
+    - name: Get qBittorrent container configuration
+      community.docker.docker_container_info:
+        name: "{{ qbittorrent_container_name }}"
       register: result
 
-    - name: Check if utorrent containers are running
+    - name: Check qBittorrent runs with the Web UI port only by default
       ansible.builtin.assert:
         that:
+          - qbittorrent_peer_port_enabled is false
           - result.container['State']['Status'] == "running"
           - result.container['State']['Restarting'] == false
+          - "'WEBUI_PORT=' ~ qbittorrent_port_http in result.container['Config']['Env']"
+          - result.container['NetworkSettings']['Ports'][qbittorrent_port_http + '/tcp'][0]['HostPort'] == qbittorrent_port_http
+          - result.container['NetworkSettings']['Ports'].get('6881/tcp') is none
+          - result.container['NetworkSettings']['Ports'].get('6881/udp') is none

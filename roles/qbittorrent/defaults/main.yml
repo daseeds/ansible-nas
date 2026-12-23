@@ -13,6 +13,8 @@ qbittorrent_group_id: "1001"
 
 # network
 qbittorrent_port_http: "8701"
+qbittorrent_peer_port_enabled: false
+qbittorrent_peer_port: "6881"
 qbittorrent_hostname: "qbittorrent"
 
 # docker

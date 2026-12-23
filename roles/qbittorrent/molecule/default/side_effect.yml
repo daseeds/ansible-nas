@@ -1,10 +1,12 @@
 ---
-- name: Stop
+- name: Enable the peer port
   hosts: all
   become: true
   tasks:
-    - name: "Include {{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }} role"
+    - name: Enable the configured qBittorrent peer port
       ansible.builtin.include_role:
-        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }}"
+        name: qbittorrent
       vars:
-        utorrent_enabled: false
+        qbittorrent_enabled: true
+        qbittorrent_peer_port_enabled: true
+        qbittorrent_peer_port: "49000"

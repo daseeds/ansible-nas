@@ -1,0 +1,22 @@
+---
+- name: Verify configured qBittorrent peer port
+  hosts: all
+  gather_facts: false
+  tasks:
+    - ansible.builtin.include_vars:
+        file: ../../defaults/main.yml
+
+    - name: Get qBittorrent container configuration
+      community.docker.docker_container_info:
+        name: "{{ qbittorrent_container_name }}"
+      register: result
+
+    - name: Check peer port and Web UI remain separate
+      ansible.builtin.assert:
+        that:
+          - result.container['State']['Status'] == "running"
+          - "'TORRENTING_PORT=49000' in result.container['Config']['Env']"
+          - "'WEBUI_PORT=' ~ qbittorrent_port_http in result.container['Config']['Env']"
+          - result.container['NetworkSettings']['Ports']['49000/tcp'][0]['HostPort'] == '49000'
+          - result.container['NetworkSettings']['Ports']['49000/udp'][0]['HostPort'] == '49000'
+          - result.container['NetworkSettings']['Ports'][qbittorrent_port_http + '/tcp'][0]['HostPort'] == qbittorrent_port_http
