@@ -1,0 +1,40 @@
+---
+- name: Start Cloudflare Tunnel
+  block:
+    - name: Validate the Cloudflare Tunnel token
+      ansible.builtin.assert:
+        that:
+          - cloudflare_tunnel_token is not none
+          - cloudflare_tunnel_token | string | trim | length > 0
+          - >-
+            (cloudflare_tunnel_token | string | trim) is not match(
+            '(?i)^(?:changeme|change[-_ ]?me|placeholder|replace[-_ ]?me|'
+            ~ 'replace[-_ ]?with.*|your[-_ ]?token.*|'
+            ~ 'your[-_ ]?tunnel[-_ ]?token.*|<.*>|example|none|null)$')
+        fail_msg: >-
+          Cloudflare Tunnel requires a non-empty tunnel token, and placeholder
+          values are not accepted. Store the tunnel token from the Cloudflare
+          Zero Trust dashboard as vault_cloudflare_tunnel_token in Ansible Vault.
+
+    - name: Start the Cloudflare Tunnel container
+      community.docker.docker_container:
+        name: "{{ cloudflare_tunnel_container_name }}"
+        image: "{{ cloudflare_tunnel_image_name }}:{{ cloudflare_tunnel_image_version }}"
+        pull: true
+        state: started
+        restart_policy: unless-stopped
+        memory: "{{ cloudflare_tunnel_memory }}"
+        network_mode: bridge
+        command: tunnel run
+        env:
+          TUNNEL_TOKEN: "{{ cloudflare_tunnel_token }}"
+      no_log: true
+  when: cloudflare_tunnel_enabled is true
+
+- name: Stop Cloudflare Tunnel
+  block:
+    - name: Stop Cloudflare Tunnel
+      community.docker.docker_container:
+        name: "{{ cloudflare_tunnel_container_name }}"
+        state: absent
+  when: cloudflare_tunnel_enabled is false

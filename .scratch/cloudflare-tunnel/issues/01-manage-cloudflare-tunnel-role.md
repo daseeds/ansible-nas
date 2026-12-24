@@ -4,11 +4,19 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Role exists with default-off enablement, role-level token variable sourced from the vault-prefixed secret with an empty fallback, and configurable container/image/memory settings.
-- [ ] Role is included in the canonical installation playbook with its tag and remains disabled by default.
-- [ ] Enabled role validates the token and starts the managed container with the pinned image, token via `TUNNEL_TOKEN`, bridge networking, memory limit, unless-stopped policy, and no ports or Traefik labels.
-- [ ] Disabled role stops and removes the managed container.
-- [ ] Molecule scenario verifies running state when enabled, absent state when disabled, and clear failure for missing or placeholder tokens.
-- [ ] Role defaults, tasks, and Molecule files pass Ansible syntax and lint checks where the validation environment permits.
+- [x] Role exists with default-off enablement, role-level token variable sourced from the vault-prefixed secret with an empty fallback, and configurable container/image/memory settings.
+- [x] Role is included in the canonical installation playbook with its tag and remains disabled by default.
+- [x] Enabled role validates the token and starts the managed container with the pinned image, token via `TUNNEL_TOKEN`, bridge networking, memory limit, unless-stopped policy, and no ports or Traefik labels.
+- [x] Disabled role stops and removes the managed container.
+- [x] Molecule scenario verifies running state when enabled, absent state when disabled, and clear failure for missing or placeholder tokens.
+- [x] Role defaults, tasks, and Molecule files pass Ansible syntax and lint checks where the validation environment permits.
+
+## Answer
+
+Implemented on `cloudflare-tunnel` in `393803bb`, with the validation failure-message fix in `301d8365`, merged in `246186ee`, and code-review fixes in `97208699`, `3e9e83a2`, and `004cd612`.
+
+The new default-off `cloudflare_tunnel` role runs `cloudflare/cloudflared:2026.12.2` as `cloudflare-tunnel` with `TUNNEL_TOKEN`, bridge networking, a 256 MB limit, no ports or Traefik labels, and `tunnel run` over the unchanged image entrypoint. Disabling removes the container. Its Molecule scenario covers running/absent state, configuration, and invalid/missing/placeholder token failure with a validly encoded dummy token.
+
+Ansible syntax check, Ansible lint for the role, and YAML lint passed. Molecule could not run here because no container runtime or Molecule CLI is available; the operator must still run the scenario where a container API exists and perform the manual acceptance on `athena`.

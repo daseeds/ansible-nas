@@ -1,0 +1,13 @@
+---
+cloudflare_tunnel_enabled: false
+
+# docker
+cloudflare_tunnel_container_name: "cloudflare-tunnel"
+cloudflare_tunnel_image_name: "cloudflare/cloudflared"
+cloudflare_tunnel_image_version: "2026.12.2"
+
+# specs
+cloudflare_tunnel_memory: "256m"
+
+# These values must be supplied by an Ansible Vault-encrypted inventory file.
+cloudflare_tunnel_token: "{{ vault_cloudflare_tunnel_token | default('') }}"
