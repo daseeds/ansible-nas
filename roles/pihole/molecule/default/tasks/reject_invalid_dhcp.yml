@@ -1,0 +1,33 @@
+---
+- name: Reject invalid Pi-hole DHCPv4 configuration
+  block:
+    - name: Run Pi-hole validation with invalid DHCPv4 configuration
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../../../roles/pihole"
+        tasks_from: validate.yml
+      vars:
+        pihole_dhcp_enabled: true
+        pihole_dhcp_start: "{{ invalid_pihole_dhcp_case.pihole_dhcp_start | default('192.0.2.20') }}"
+        pihole_dhcp_end: "{{ invalid_pihole_dhcp_case.pihole_dhcp_end | default('192.0.2.100') }}"
+        pihole_dhcp_router: "{{ invalid_pihole_dhcp_case.pihole_dhcp_router | default('192.0.2.1') }}"
+        pihole_dhcp_netmask: "{{ invalid_pihole_dhcp_case.pihole_dhcp_netmask | default('255.255.255.0') }}"
+        pihole_dhcp_lease_time: "{{ invalid_pihole_dhcp_case.pihole_dhcp_lease_time | default('24h') }}"
+        pihole_dhcp_hosts: >-
+          {{ invalid_pihole_dhcp_case.pihole_dhcp_hosts |
+          default(['02:00:00:00:00:01,192.0.2.20']) }}
+        pihole_dhcp_ipv6: "{{ invalid_pihole_dhcp_case.pihole_dhcp_ipv6 | default(false) }}"
+
+    - name: Fail when invalid Pi-hole DHCPv4 configuration is accepted
+      ansible.builtin.fail:
+        msg: >-
+          Pi-hole accepted an invalid DHCPv4 configuration:
+          {{ invalid_pihole_dhcp_case.name }}
+
+  rescue:
+    - name: Confirm validation rejected the invalid DHCPv4 configuration
+      ansible.builtin.assert:
+        that:
+          - >-
+            (invalid_pihole_dhcp_case.error_prefix | default('Pi-hole DHCPv4'))
+            in ansible_failed_result.msg
+          - invalid_pihole_dhcp_case.error in ansible_failed_result.msg

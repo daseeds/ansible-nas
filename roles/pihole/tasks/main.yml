@@ -1,30 +1,8 @@
 ---
 - name: Start Pi-hole
   block:
-    - name: Validate the Pi-hole web administration password
-      ansible.builtin.assert:
-        that:
-          - pihole_web_password is not none
-          - pihole_web_password | string | trim | length > 0
-          - >-
-            (pihole_web_password | string | trim) is not match(
-            '(?i)^(?:changeme|change[-_ ]?me|placeholder|replace[-_ ]?me|'
-            ~ 'replace[-_ ]?with.*|your[-_ ]?(?:pi[-_ ]?hole[-_ ]?)?'
-            ~ '(?:web[-_ ]?)?(?:admin[-_ ]?)?password.*|'
-            ~ 'password|<.*>|example|none|null)$')
-        fail_msg: >-
-          Pi-hole requires a non-empty web administration password, and
-          placeholder values are not accepted. Store the Pi-hole admin
-          password as vault_pihole_web_password in Ansible Vault.
-
-    - name: Validate the Pi-hole LAN interface
-      ansible.builtin.assert:
-        that:
-          - pihole_interface is not none
-          - pihole_interface | string | trim | length > 0
-        fail_msg: >-
-          Pi-hole requires a LAN interface name in pihole_interface so DNS and
-          DHCP bind to the LAN rather than the loopback resolver.
+    - name: Validate Pi-hole configuration
+      ansible.builtin.import_tasks: validate.yml
 
     - name: Create Pi-hole directories
       ansible.builtin.file:
@@ -81,6 +59,7 @@
                       if pihole_dhcp_hosts | length > 0 else {})
           }}
       no_log: true
+  when: pihole_enabled | bool
 
 - name: Stop Pi-hole
   block:
@@ -88,4 +67,4 @@
       community.docker.docker_container:
         name: "{{ pihole_container_name }}"
         state: absent
-  when: pihole_enabled is false
+  when: not (pihole_enabled | bool)
