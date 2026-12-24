@@ -160,6 +160,11 @@ The media share directories are owned by `ansible-nas:ansible-nas`
 can write the existing media directories without recursively changing media
 ownership.
 
+Prowlarr resolved the `.lan` names for Sonarr, Radarr, and Lidarr but
+FlareSolverr timed out because its old 200 MB memory limit was too low for
+Chromium, causing OOM kills and browser startup timeouts. The FlareSolverr role
+now defaults to 1 GB of memory.
+
 ### Redeploy findings
 
 After the inventory/Vault layout fix and IPv4 WireGuard address correction, the
