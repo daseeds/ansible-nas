@@ -238,6 +238,9 @@ speedtest_enabled: true
 traefik_enabled: false
 logging_stack_enabled: false
 cloudflare_ddns_enabled: false
+# Store the tunnel token as vault_cloudflare_tunnel_token in an Ansible Vault
+# file under group_vars/nas/ before deploying.
+cloudflare_tunnel_enabled: true
 syncthing_enabled: false
 stats_enabled: false
 n8n_enabled: false
