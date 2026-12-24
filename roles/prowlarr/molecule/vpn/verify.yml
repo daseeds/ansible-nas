@@ -59,6 +59,18 @@
             | selectattr('Destination', 'equalto', '/etc/resolv.conf')
             | map(attribute='Source') | first == prowlarr_role_defaults.prowlarr_vpn_resolv_conf_path
 
+    - name: Read the shared container hosts file
+      community.docker.docker_container_exec:
+        container: prowlarr
+        command: cat /etc/hosts
+      register: prowlarr_hosts
+
+    - name: Confirm LAN host aliases are visible to Prowlarr
+      ansible.builtin.assert:
+        that:
+          - "'172.30.0.10' in prowlarr_hosts.stdout"
+          - "'sonarr.test' in prowlarr_hosts.stdout"
+
     - name: Read Sonarr's generated test API key
       community.docker.docker_container_exec:
         container: prowlarr-vpn-test-sonarr

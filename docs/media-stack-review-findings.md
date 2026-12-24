@@ -137,8 +137,11 @@ store only the IPv4 `x.x.x.x/32` value in
 `vault_prowlarr_vpn_wireguard_addresses`. The role rejects IPv6 addresses and
 uses an IPv4-only default for `prowlarr_vpn_wireguard_allowed_ips`; otherwise
 Gluetun logs `interface address is IPv6 but IPv6 is not supported` and exits.
-Use LAN IP addresses rather than `.lan` hostnames in Prowlarr's Sonarr, Radarr,
-and FlareSolverr settings because its DNS resolves through the VPN gateway.
+Use LAN IP addresses or `prowlarr_etc_hosts` mappings for Prowlarr's Sonarr,
+Radarr, Lidarr, and FlareSolverr settings because its DNS resolves through the
+VPN gateway. The role renders the mappings into a hosts file and mounts it at
+Prowlarr's `/etc/hosts`, avoiding Docker's `extra_hosts` restriction with
+container network mode.
 
 Prowlarr shares the gateway network namespace, so the gateway container owns its
 published UI port and Portainer shows no port mapping directly on Prowlarr. The

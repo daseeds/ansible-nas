@@ -253,6 +253,12 @@ prowlarr_vpn_enabled: true
 prowlarr_vpn_ui_bind_address: "192.168.1.99"
 prowlarr_vpn_lan_subnets:
   - "192.168.1.0/24"
+prowlarr_etc_hosts:
+  sonarr.lan: "192.168.1.99"
+  radarr.lan: "192.168.1.99"
+  lidarr.lan: "192.168.1.99"
+  flaresolverr.lan: "192.168.1.99"
+  prowlarr.lan: "192.168.1.99"
 prowlarr_image_version: "3.2.1.5871-ls174"
 lidarr_enabled: true
 jellyseerr_enabled: false

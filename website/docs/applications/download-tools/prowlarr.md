@@ -35,11 +35,24 @@ prowlarr_vpn_lan_subnets:
 
 Replace the example address and subnet with the actual LAN values. Keep the
 exception as narrow as practical; it permits direct connections from Prowlarr
-to that local subnet. Configure Sonarr, Radarr, and FlareSolverr with LAN IP
-addresses (for example `http://<NAS-LAN-IP>:7878`) rather than `.lan` hostnames;
-Prowlarr's DNS goes through the VPN gateway and does not resolve local LAN
-names. The role does not assume a LAN subnet and fails validation if none is
-supplied.
+to that local subnet. Prowlarr's DNS goes through the VPN gateway and does not
+resolve local LAN names from host DNS. Add the local names used by Prowlarr's
+Sonarr, Radarr, Lidarr, and FlareSolverr settings with `prowlarr_etc_hosts`:
+
+```yaml
+prowlarr_etc_hosts:
+  sonarr.lan: "192.168.1.20" # The NAS host's LAN address
+  radarr.lan: "192.168.1.20"
+  lidarr.lan: "192.168.1.20"
+  flaresolverr.lan: "192.168.1.20"
+  prowlarr.lan: "192.168.1.20"
+```
+
+The role renders these mappings into a hosts file and mounts it read-only at
+Prowlarr's `/etc/hosts`. This works even when Prowlarr shares the gateway's
+network namespace, where Docker does not allow `extra_hosts`. LAN IP URLs also
+work without these entries. The role does not assume a LAN subnet and fails
+validation if none is supplied.
 
 Because Prowlarr shares the gateway's network namespace, the gateway container
 owns Prowlarr's published UI port; Portainer therefore shows the port on the

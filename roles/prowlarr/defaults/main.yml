@@ -6,6 +6,7 @@ prowlarr_vpn_enabled: false
 # directories
 prowlarr_data_directory: "{{ docker_home }}/prowlarr/config"
 prowlarr_vpn_resolv_conf_path: "{{ docker_home }}/prowlarr-vpn/resolv.conf"
+prowlarr_etc_hosts_path: "{{ docker_home }}/prowlarr/hosts"
 
 # uid / gid
 prowlarr_user_id: "{{ media_stack_user_id }}"
@@ -18,6 +19,7 @@ prowlarr_vpn_ui_bind_address: "127.0.0.1"
 prowlarr_vpn_lan_subnets: []
 prowlarr_vpn_network_name: "bridge"
 prowlarr_vpn_network_ipam_config: []
+prowlarr_etc_hosts: {}
 
 # docker
 prowlarr_container_name: "prowlarr"

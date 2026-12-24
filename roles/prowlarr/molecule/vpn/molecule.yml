@@ -17,6 +17,8 @@ provisioner:
           - 172.30.0.11/32
         prowlarr_vpn_ui_bind_address: 127.0.0.1
         prowlarr_port: "19696"
+        prowlarr_etc_hosts:
+          sonarr.test: "172.30.0.10"
         prowlarr_vpn_network_ipam_config:
           - subnet: 172.30.0.0/24
             gateway: 172.30.0.1
