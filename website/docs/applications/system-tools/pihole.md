@@ -1,0 +1,209 @@
+---
+title: "Pi-hole"
+---
+
+Homepage: [https://pi-hole.net/](https://pi-hole.net/)
+
+The **Pi-hole** application runs the official Pi-hole DNS sinkhole and DHCPv4
+server on the NAS host. Pi-hole filters DNS for the LAN and, once DHCP is
+enabled, hands out Pi-hole as the DNS server to LAN clients. The role uses host
+networking so DHCPv4 can serve the LAN, binds DNS to the LAN interface in
+`BIND` listening mode so it coexists with `systemd-resolved` on loopback, and
+serves its web administration UI on a dedicated LAN-only port. The role leaves
+the NAS host's resolver configuration and the router configuration unchanged.
+
+## Usage
+
+Set `pihole_enabled: true` in your
+`inventories/<your_inventory>/group_vars/nas/nas.yml` file. The role is
+disabled by default; when disabled, it stops and removes the managed `pihole`
+container.
+
+A typical LAN configuration sets the LAN interface and upstream resolver:
+
+```yaml
+pihole_enabled: true
+pihole_interface: "enp3s0"
+pihole_dns_upstreams:
+  - "192.168.1.1"
+pihole_web_port: "8098"
+```
+
+The web administration UI is served on port `8098` by default and is reachable
+only from the LAN, for example at `http://<nas-host>:8098/` (for the `daseeds`
+deployment on `athena`, `http://192.168.1.99:8098/`). The role publishes no
+Traefik labels or host port mappings; the UI is not exposed externally.
+
+## Store the web administration password in Ansible Vault
+
+The role reads the web administration password through `pihole_web_password`,
+which defaults to `vault_pihole_web_password`. Store
+`vault_pihole_web_password` in
+`inventories/<your_inventory>/group_vars/nas/vault.yml` using `ansible-vault`
+rather than in plaintext inventory, and do not commit the plaintext password.
+
+Ansible ignores `group_vars/nas.yml` when a `group_vars/nas/` directory with
+the same group exists. If your inventory still has a `nas.yml` file, move it
+into the directory before adding `vault.yml`:
+
+```sh
+mkdir -p inventories/<your_inventory>/group_vars/nas
+git mv inventories/<your_inventory>/group_vars/nas.yml \
+  inventories/<your_inventory>/group_vars/nas/nas.yml
+ansible-vault create inventories/<your_inventory>/group_vars/nas/vault.yml
+```
+
+Add the password key to the encrypted file, replacing the placeholder with the
+Pi-hole web administration password:
+
+```yaml
+vault_pihole_web_password: "REPLACE_WITH_PIHOLE_WEB_PASSWORD"
+```
+
+Edit the file later with `ansible-vault edit`:
+
+```sh
+ansible-vault edit inventories/<your_inventory>/group_vars/nas/vault.yml
+```
+
+The role validates that the password is present, non-empty, and not a
+placeholder before starting the container. A missing or empty value fails the
+deployment with a clear error instead of starting Pi-hole with an
+unintentional configuration. Updating the vault is a manual operator step.
+
+## Container details and persistence
+
+- Container name: `pihole` (`pihole_container_name`).
+- Image: official `pihole/pihole` (`pihole_image_name`) pinned by
+  `pihole_image_version` (default `2026.12.0`).
+- Memory limit: `512m` by default (`pihole_memory`).
+- Network: host networking (`network_mode: host`) so DNS and DHCPv4 serve the
+  LAN directly. No host ports are published.
+- Capabilities: `NET_ADMIN` only (`capabilities: [NET_ADMIN]`); no broad or
+  privileged capabilities are added.
+- Restart policy: `unless-stopped`.
+- Persisted configuration:
+  - `{{ docker_home }}/pihole/etc-pihole` mounted at `/etc/pihole`.
+  - `{{ docker_home }}/pihole/etc-dnsmasq.d` mounted at `/etc/dnsmasq.d`.
+- DNS configuration: `FTLCONF_dns_interface` selects `pihole_interface`;
+  `FTLCONF_dns_listeningMode` is `BIND`; `FTLCONF_dns_port` defaults to `53`;
+  `FTLCONF_dns_upstreams` defaults to `192.168.1.1`.
+- Web UI: `FTLCONF_webserver_port` defaults to `8098`. It has no Traefik
+  labels and no external exposure.
+- NTP: Pi-hole's built-in IPv4, IPv6, and synchronization NTP server features
+  are disabled (`pihole_ntp_ipv4_active`, `pihole_ntp_ipv6_active`, and
+  `pihole_ntp_sync_active` are `false`) so the NAS host's time synchronization
+  remains authoritative.
+- IPv6 DNS on the LAN interface is enabled, while Pi-hole DHCPv6 and IPv6
+  router advertisements/RDNSS stay disabled (`pihole_dhcp_ipv6: false`) so
+  Pi-hole does not compete with the router's IPv6 handling.
+- The host's `systemd-resolved` stub resolver on `127.0.0.53` and the host's
+  resolver configuration are left unchanged.
+
+## DHCPv4 and static reservations
+
+DHCPv4 is disabled by default (`pihole_dhcp_enabled: false`). Stage the LAN
+DHCP range and static reservations in the deployment inventory, but keep
+`pihole_dhcp_enabled: false` until the operator explicitly approves the DHCP
+cutover and confirms the router's DHCPv4 server is disabled. The role still
+renders the staged values with `FTLCONF_dhcp_active=false`, so they can be
+reviewed without serving DHCP.
+
+Example staged configuration:
+
+```yaml
+pihole_dhcp_enabled: false
+pihole_dhcp_start: "192.168.1.20"
+pihole_dhcp_end: "192.168.1.100"
+pihole_dhcp_router: "192.168.1.1"
+pihole_dhcp_netmask: "255.255.255.0"
+pihole_dhcp_lease_time: "24h"
+pihole_dhcp_hosts:
+  - "dc:a6:32:6e:70:6b,192.168.1.67"
+  - "e8:db:84:c5:fc:62,192.168.1.46"
+  - "b8:27:eb:42:ae:e1,192.168.1.63"
+  - "b4:45:06:1d:62:f9,192.168.1.85"
+  - "34:c9:3d:ae:a9:e8,192.168.1.75"
+  - "c4:62:37:00:9c:c7,192.168.1.99"
+  - "a0:ad:9f:1e:8b:8c,192.168.1.20"
+```
+
+Each `pihole_dhcp_hosts` entry uses dnsmasq's MAC/IP-only form without
+hostnames. Several reservations lie inside the dynamic pool range; dnsmasq
+reserves those addresses and does not assign them to other clients. The
+`192.168.1.99` reservation keeps the NAS host `athena` at its current address.
+The role keeps Pi-hole's default blocklists and does not migrate the existing
+Prowlarr local hostname mappings.
+
+## Manual SFR NB6VAC cutover
+
+The role does not automate router changes. The operator performs the SFR
+NB6VAC cutover manually:
+
+1. Store `vault_pihole_web_password` in the encrypted vault and deploy with
+   Pi-hole enabled and `pihole_dhcp_enabled: false` using the canonical
+   `nas-reorder.yml` playbook.
+2. Confirm the web UI responds at `http://192.168.1.99:8098/` and Pi-hole
+   resolves queries on the LAN interface without disturbing the NAS host's
+   resolver.
+3. Before enabling Pi-hole DHCPv4, disable the router's DHCPv4 server so two
+   DHCP servers do not conflict on the LAN. Choose a cutover time that does
+   not leave clients without DNS or IP addresses.
+4. Disable IPv6 on the SFR box. The router cannot advertise a custom IPv6 DNS
+   server through its router advertisements, so leaving IPv6 enabled would
+   allow clients to bypass Pi-hole through the provider IPv6 DNS resolver. The
+   router's two existing IPv6 static reservations become unused once IPv6 is
+   disabled; this is expected and their loss is part of the chosen design.
+5. Only after the router cutover is approved and DHCPv4 is disabled on the
+   router, set `pihole_dhcp_enabled: true` and redeploy with the canonical
+   playbook:
+
+   ```sh
+   ansible-playbook -i inventories/<your_inventory>/inventory \
+     nas-reorder.yml -b -K --ask-vault-pass
+   ```
+
+6. Confirm a LAN client obtains a Pi-hole DNS lease and IPv4 address, static
+   reservation devices retain their addresses, DNS queries appear in Pi-hole,
+   and no client uses the provider IPv6 DNS resolver.
+
+## Pinned image updates
+
+The role pins `pihole/pihole` to `pihole_image_version` (default `2026.12.0`).
+Update the image deliberately:
+
+1. Review the Pi-hole release notes and available `pihole/pihole` image tags,
+   then select a specific new tag.
+2. Override `pihole_image_version` in your deployment inventory, for example:
+
+   ```yaml
+   pihole_image_version: "2026.12.0"
+   ```
+
+   Replace the example value with the selected tag.
+3. Run the role checks available in your environment, then redeploy with the
+   canonical `nas-reorder.yml` playbook.
+4. Confirm the `pihole` container is running, the web UI responds on port
+   `8098`, and DNS resolution still works.
+
+## Specific Configuration
+
+The main role variables are:
+
+- `pihole_enabled` (default `false`): opt in to the role and container.
+- `pihole_interface` (default `eth0`): LAN interface for DNS and DHCP binding.
+- `pihole_dns_listening_mode` (default `BIND`): Pi-hole DNS listening mode.
+- `pihole_dns_port` (default `53`): Pi-hole DNS port.
+- `pihole_dns_upstreams` (default `["192.168.1.1"]`): upstream DNS servers.
+- `pihole_web_port` (default `8098`): LAN-only web administration port.
+- `pihole_web_password` (default `vault_pihole_web_password`): required Vault
+  password.
+- `pihole_dhcp_enabled` (default `false`), `pihole_dhcp_start`,
+  `pihole_dhcp_end`, `pihole_dhcp_router`, `pihole_dhcp_netmask`,
+  `pihole_dhcp_lease_time`, and `pihole_dhcp_hosts`: staged DHCPv4 settings.
+- `pihole_dhcp_ipv6` (default `false`): keep DHCPv6 and IPv6 router
+  advertisements/RDNSS disabled.
+- `pihole_ntp_ipv4_active`, `pihole_ntp_ipv6_active`, and
+  `pihole_ntp_sync_active` (default `false`): keep Pi-hole's built-in NTP
+  behavior disabled.
+- `pihole_image_version` (default `2026.12.0`): pinned official image tag.
