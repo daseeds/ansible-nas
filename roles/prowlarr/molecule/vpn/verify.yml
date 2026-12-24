@@ -3,6 +3,11 @@
   hosts: all
   gather_facts: false
   tasks:
+    - name: Read Prowlarr role defaults
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../defaults/main.yml"
+        name: prowlarr_role_defaults
+
     - name: Start a probe sharing Prowlarr's gateway namespace
       community.docker.docker_container:
         name: prowlarr-vpn-test-probe
@@ -37,7 +42,22 @@
           - prowlarr.exists
           - prowlarr.container.HostConfig.NetworkMode == 'container:prowlarr-vpn'
           - not prowlarr.container.HostConfig.PortBindings
-          - prowlarr.container.Mounts | selectattr('Destination', 'equalto', '/etc/resolv.conf') | list | length == 1
+          - >-
+            prowlarr.container.Mounts
+            | selectattr('Destination', 'equalto', '/config')
+            | map(attribute='Type') | first == 'bind'
+          - >-
+            prowlarr.container.Mounts
+            | selectattr('Destination', 'equalto', '/config')
+            | map(attribute='Source') | first == prowlarr_role_defaults.prowlarr_data_directory
+          - >-
+            prowlarr.container.Mounts
+            | selectattr('Destination', 'equalto', '/etc/resolv.conf')
+            | map(attribute='Type') | first == 'bind'
+          - >-
+            prowlarr.container.Mounts
+            | selectattr('Destination', 'equalto', '/etc/resolv.conf')
+            | map(attribute='Source') | first == prowlarr_role_defaults.prowlarr_vpn_resolv_conf_path
 
     - name: Read Sonarr's generated test API key
       community.docker.docker_container_exec:

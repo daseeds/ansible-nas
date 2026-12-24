@@ -45,3 +45,16 @@ Config files may still be owned by a previous UID/GID and may need an
 operator-planned permission or ownership adjustment for the new identity. The
 deployment does not recursively change config-directory ownership; review and
 perform any required migration separately.
+
+When switching an existing root-owned installation to the default `1000:1000`
+identity, make sure the application config trees are writable by that identity.
+For example, after reviewing the paths, adjust only the application config
+directories (not the media libraries):
+
+```sh
+sudo chown -R 1000:1000 /home/ansible-nas/docker/jellyfin/config \
+  /home/ansible-nas/docker/prowlarr/config
+```
+
+Adjust the paths to match your inventory and configured UID/GID. Do not use the
+same command on media directories without a separately approved migration.

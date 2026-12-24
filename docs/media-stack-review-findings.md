@@ -138,6 +138,22 @@ store only the IPv4 `x.x.x.x/32` value in
 uses an IPv4-only default for `prowlarr_vpn_wireguard_allowed_ips`; otherwise
 Gluetun logs `interface address is IPv6 but IPv6 is not supported` and exits.
 
+### Redeploy findings
+
+After the inventory/Vault layout fix and IPv4 WireGuard address correction, the
+Prowlarr VPN gateway became healthy. The Prowlarr role still had a templating
+bug: its `volumes` entry wrapped a list expression in a single list item, so
+Docker received a stringified list and created anonymous volumes instead of the
+configured `/config` and `/etc/resolv.conf` bind mounts. The role now renders a
+proper list and the VPN Molecule verification asserts bind mounts and source
+paths.
+
+Existing root-owned application config files also caused Jellyfin to fail with
+`SQLite Error 8: attempt to write a readonly database` under the new
+`1000:1000` identity. Jellyfin's config tree and other app config directories
+must be reviewed and, where required, adjusted separately from media libraries.
+The role does not recursively change existing config ownership.
+
 ### Media image versions
 
 Jellyfin, Sonarr, Prowlarr, and Radarr now use explicit, inventory-overridable
