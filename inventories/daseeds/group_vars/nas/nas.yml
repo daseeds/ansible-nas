@@ -280,6 +280,33 @@ nextcloud_aio_enabled: false
 matter_enabled: true
 zwavejs_enabled: true
 
+# Enable Pi-hole for LAN DNS filtering. Store the admin password as
+# vault_pihole_web_password in an Ansible Vault file under group_vars/nas/
+# before deploying; the role validation fails clearly if the secret is missing.
+pihole_enabled: true
+pihole_interface: "enp3s0"
+pihole_web_bind_address: "192.168.1.99"
+pihole_web_port: "8098"
+pihole_dns_upstreams:
+  - "192.168.1.1"
+# Stage the DHCPv4 settings and reservations for the SFR NB6VAC cutover, but
+# keep Pi-hole DHCP disabled until the operator explicitly approves activation.
+# The router remains the DHCPv4 server and no router configuration is automated.
+pihole_dhcp_enabled: false
+pihole_dhcp_start: "192.168.1.20"
+pihole_dhcp_end: "192.168.1.100"
+pihole_dhcp_router: "192.168.1.1"
+pihole_dhcp_netmask: "255.255.255.0"
+pihole_dhcp_lease_time: "24h"
+pihole_dhcp_hosts:
+  - "dc:a6:32:6e:70:6b,192.168.1.67"
+  - "e8:db:84:c5:fc:62,192.168.1.46"
+  - "b8:27:eb:42:ae:e1,192.168.1.63"
+  - "b4:45:06:1d:62:f9,192.168.1.85"
+  - "34:c9:3d:ae:a9:e8,192.168.1.75"
+  - "c4:62:37:00:9c:c7,192.168.1.99"
+  - "a0:ad:9f:1e:8b:8c,192.168.1.20"
+
 
 restic_enabled: false
 restic_aws_region: eu-west-3

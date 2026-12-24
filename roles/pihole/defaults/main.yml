@@ -1,0 +1,39 @@
+---
+pihole_enabled: false
+
+# directories
+pihole_data_directory: "{{ docker_home }}/pihole"
+pihole_etc_directory: "{{ pihole_data_directory }}/etc-pihole"
+pihole_dnsmasq_directory: "{{ pihole_data_directory }}/etc-dnsmasq.d"
+
+# network / DNS
+pihole_interface: "eth0"
+pihole_dns_listening_mode: "BIND"
+pihole_dns_port: "53"
+pihole_dns_upstreams:
+  - "192.168.1.1"
+# Optional IPv4 address to bind the web UI to; empty leaves the default bind.
+pihole_web_bind_address: ""
+pihole_web_port: "8098"
+
+# DHCPv4 (keep disabled until the operator approves the DHCP cutover)
+pihole_dhcp_enabled: false
+pihole_dhcp_start: ""
+pihole_dhcp_end: ""
+pihole_dhcp_router: ""
+pihole_dhcp_netmask: ""
+pihole_dhcp_lease_time: "24h"
+pihole_dhcp_hosts: []
+pihole_dhcp_ipv6: false
+
+# NTP server features stay disabled so the NAS host's time sync remains authoritative
+pihole_ntp_ipv4_active: false
+pihole_ntp_ipv6_active: false
+
+# docker
+pihole_container_name: "pihole"
+pihole_image_name: "pihole/pihole"
+pihole_image_version: "2026.12.0"
+
+# This value must be supplied by an Ansible Vault-encrypted inventory file.
+pihole_web_password: "{{ vault_pihole_web_password | default('', true) }}"

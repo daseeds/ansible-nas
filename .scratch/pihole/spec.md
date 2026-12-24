@@ -1,6 +1,6 @@
 # Add an automated Pi-hole DNS and DHCP role
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
@@ -121,4 +121,13 @@ The role remains disabled by default and is enabled only for the `athena` deploy
 - The NAS host has IPv4 `192.168.1.99/24` and no currently active Traefik service; ports 80 and 443 are free, but port `8098` is chosen to avoid conflict with existing role defaults such as Homebridge on `8087`.
 - The SFR router's IPv6 static reservations are tied to the current delegated prefix and become unused once IPv6 is disabled on the box.
 - The operator must add the vault password variable before deployment and perform the router DHCPv4/IPv6 cutover at a time that avoids leaving clients without DNS or IP addresses.
+- The operator explicitly requested that Pi-hole DHCPv4 remain inactive in `daseeds` until they approve activation. `daseeds` therefore stages the DHCPv4 pool, router, netmask, lease time, and all seven reservations while keeping `pihole_dhcp_enabled: false`.
 - The repository issue tracker stores implementation tasks as separate numbered files beneath this feature directory.
+
+## Completion
+
+Implemented on the `pihole` integration branch through commits `a490a128`, `14ca8f8b`, `2abd4633`, `8447ceb1`, `6d29f92c`, `cd77bf3c`, `a5fcf40b`, and `53129f89`.
+
+The opt-in `pihole` role manages the official `pihole/pihole:2026.12.0` container with host networking, `NET_ADMIN`, persisted `/etc/pihole` and `/etc/dnsmasq.d`, LAN-interface DNS in `BIND` mode, configurable LAN-bound web UI on port `8098` with no Traefik exposure, vault-backed password validation, disabled NTP server features, disabled DHCPv6/RA, and optional validated DHCPv4 with MAC/IP-only reservations. `daseeds` enables the role with `enp3s0`, `192.168.1.1` upstream, LAN web binding `192.168.1.99`, and staged DHCPv4 settings while explicitly keeping `pihole_dhcp_enabled: false` per operator instruction. Documentation covers deployment, vault setup, DHCP validation, and the manual SFR NB6VAC cutover.
+
+Ansible syntax checks, role configuration/Molecule syntax validation, ansible-lint for changed role files, YAML lint on role files, Markdown lint on Pi-hole docs, and validation harnesses passed. Molecule could not execute because this environment has no container runtime. Storing `vault_pihole_web_password`, deploying to `athena`, the manual SFR cutover, activating DHCP after operator approval, and live acceptance checks remain operator steps.

@@ -1,0 +1,31 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Load role defaults for verification
+      ansible.builtin.include_vars:
+        file: ../../defaults/main.yml
+        name: pihole_role_defaults
+
+    - name: Verify Pi-hole is disabled by default
+      ansible.builtin.assert:
+        that:
+          - pihole_role_defaults.pihole_enabled is false
+
+    - name: Get Pi-hole container info after disabling
+      community.docker.docker_container_info:
+        name: "{{ pihole_role_defaults.pihole_container_name }}"
+      register: stopped_info
+
+    - name: Try to stop and remove Pi-hole
+      community.docker.docker_container:
+        name: "{{ pihole_role_defaults.pihole_container_name }}"
+        state: absent
+      register: result
+
+    - name: Check Pi-hole is absent
+      ansible.builtin.assert:
+        that:
+          - not stopped_info.exists
+          - not result.changed
