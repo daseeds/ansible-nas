@@ -104,7 +104,10 @@ DHCP range and static reservations in the deployment inventory, but keep
 `pihole_dhcp_enabled: false` until the operator explicitly approves the DHCP
 cutover and confirms the router's DHCPv4 server is disabled. The role still
 renders the staged values with `FTLCONF_dhcp_active=false`, so they can be
-reviewed without serving DHCP.
+reviewed without serving DHCP. In the `daseeds` deployment, Pi-hole is enabled
+with the DHCPv4 range and all seven reservations staged, while
+`pihole_dhcp_enabled: false` keeps Pi-hole from serving DHCP and leaves the SFR
+router unchanged until the manual cutover.
 
 Example staged configuration:
 
@@ -157,35 +160,90 @@ value is rejected during validation.
 
 ## Manual SFR NB6VAC cutover
 
-The role does not automate router changes. The operator performs the SFR
-NB6VAC cutover manually:
+The role does not automate router changes. The SFR NB6VAC cutover is a manual
+operator procedure. No router configuration is automated, and Ansible leaves
+the SFR box's DHCPv4 and IPv6 settings untouched. For `daseeds`, Pi-hole is
+enabled with the DHCPv4 settings and static reservations staged, while
+`pihole_dhcp_enabled: false` keeps Pi-hole from serving DHCP until the operator
+explicitly approves activation.
 
-1. Store `vault_pihole_web_password` in the encrypted vault and deploy with
-   Pi-hole enabled and `pihole_dhcp_enabled: false` using the canonical
-   `nas-reorder.yml` playbook.
-2. Confirm the web UI responds at `http://192.168.1.99:8098/` and Pi-hole
-   resolves queries on the LAN interface without disturbing the NAS host's
-   resolver.
-3. Before enabling Pi-hole DHCPv4, disable the router's DHCPv4 server so two
-   DHCP servers do not conflict on the LAN. Choose a cutover time that does
-   not leave clients without DNS or IP addresses.
-4. Disable IPv6 on the SFR box. The router cannot advertise a custom IPv6 DNS
-   server through its router advertisements, so leaving IPv6 enabled would
-   allow clients to bypass Pi-hole through the provider IPv6 DNS resolver. The
-   router's two existing IPv6 static reservations become unused once IPv6 is
-   disabled; this is expected and their loss is part of the chosen design.
-5. Only after the router cutover is approved and DHCPv4 is disabled on the
-   router, set `pihole_dhcp_enabled: true` and redeploy with the canonical
-   playbook:
+### Stage and deploy with DHCP still disabled
+
+1. Store `vault_pihole_web_password` in the encrypted vault file
+   `inventories/daseeds/group_vars/nas/vault.yml` before deploying:
 
    ```sh
-   ansible-playbook -i inventories/<your_inventory>/inventory \
-     nas-reorder.yml -b -K --ask-vault-pass
+   ansible-vault edit inventories/daseeds/group_vars/nas/vault.yml
    ```
 
-6. Confirm a LAN client obtains a Pi-hole DNS lease and IPv4 address, static
-   reservation devices retain their addresses, DNS queries appear in Pi-hole,
-   and no client uses the provider IPv6 DNS resolver.
+   Add the password key, replacing the placeholder with the Pi-hole web
+   administration password, and save the encrypted file. Do not store the
+   plaintext password in the repository. If the vault variable is missing,
+   empty, or a placeholder, role validation fails with a clear error before
+   starting the container.
+2. Deploy with the canonical `nas-reorder.yml` playbook while
+   `pihole_dhcp_enabled` is still `false`:
+
+   ```sh
+   ansible-playbook -i inventories/daseeds/inventory nas-reorder.yml \
+     -b -K --ask-vault-pass
+   ```
+
+   This starts Pi-hole DNS and the admin UI without serving DHCPv4; the SFR
+   router continues to provide DHCP leases and IPv6.
+3. Confirm pre-cutover readiness:
+   - The admin UI responds at `http://192.168.1.99:8098/` and accepts the vault
+     password.
+   - Pi-hole resolves DNS queries on LAN interface `enp3s0` when a client
+     queries `192.168.1.99`, and those queries appear in the Pi-hole query log.
+   - The NAS host's own resolver still works and no LAN client has lost its
+     lease; `FTLCONF_dhcp_active` remains `false`.
+
+### Operator cutover (manual, after explicit approval)
+
+1. Obtain explicit operator approval and choose a cutover time that does not
+   leave clients without DNS or IP addresses.
+2. Disable the router's DHCPv4 server on the SFR NB6VAC so two DHCPv4 servers
+   never conflict on the LAN.
+3. Disable IPv6 on the SFR NB6VAC. The router cannot advertise a custom IPv6 DNS
+   server through its router advertisements/RDNSS, so leaving IPv6 enabled
+   would let clients bypass Pi-hole through the provider IPv6 DNS resolver. The
+   router's two existing IPv6 static reservations become unused once IPv6 is
+   disabled; this is expected and their loss is part of the chosen design.
+4. Only after the router's DHCPv4 server is disabled and the cutover is
+   approved, explicitly enable DHCPv4 in the deployment inventory by setting
+   `pihole_dhcp_enabled: true` in
+   `inventories/daseeds/group_vars/nas/nas.yml`, then redeploy with the
+   canonical playbook:
+
+   ```sh
+   ansible-playbook -i inventories/daseeds/inventory nas-reorder.yml \
+     -b -K --ask-vault-pass
+   ```
+
+   Never leave both the router and Pi-hole serving DHCPv4 at the same time.
+
+### Live acceptance checks
+
+After redeploying with `pihole_dhcp_enabled: true`, verify on the live LAN:
+
+- [ ] The admin UI responds at `http://192.168.1.99:8098/` and accepts the
+  vault-provided password.
+- [ ] A LAN client renews or reconnects and obtains a Pi-hole DNS lease and
+  IPv4 address from `192.168.1.20`-`192.168.1.100`, with `192.168.1.99` as its
+  DNS server.
+- [ ] Static reservation devices retain their addresses: `.67` for
+  `dc:a6:32:6e:70:6b`, `.46` for `e8:db:84:c5:fc:62`, `.63` for
+  `b8:27:eb:42:ae:e1`, `.85` for `b4:45:06:1d:62:f9`, `.75` for
+  `34:c9:3d:ae:a9:e8`, `.99` for `c4:62:37:00:9c:c7`, and `.20` for
+  `a0:ad:9f:1e:8b:8c`.
+- [ ] DNS queries from LAN clients are logged in Pi-hole and a known blocked
+  domain is blocked.
+- [ ] No client uses the provider IPv6 DNS resolver after IPv6 is disabled on
+  the SFR box; client resolver settings and router advertisements contain no
+  IPv6 DNS server.
+- [ ] Existing NAS services remain reachable, `athena` keeps `192.168.1.99`,
+  and the NAS host's own resolver configuration is unchanged.
 
 ## Pinned image updates
 
