@@ -18,7 +18,7 @@ radarr_hostname: "radarr"
 # docker
 radarr_container_name: "radarr"
 radarr_image_name: "linuxserver/radarr"
-radarr_image_version: "6.4.4.10685-ls327"
+radarr_image_version: "7.1.2.11103-ls332"
 
 # specs
 radarr_memory: 1g

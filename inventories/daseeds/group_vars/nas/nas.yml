@@ -229,7 +229,7 @@ media_stack_group_id: "1001"
 jellyfin_enabled: true
 jellyfin_image_version: "12.4ubu2604-ls64"
 radarr_enabled: true
-radarr_image_version: "6.4.4.10685-ls327"
+radarr_image_version: "7.1.2.11103-ls332"
 overseerr_enabled: false
 bazarr_enabled: true
 homeassistant_enabled: true

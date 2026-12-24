@@ -13,7 +13,7 @@ does not provide an override.
 | Jellyfin | `linuxserver/jellyfin` | `12.4ubu2604-ls64` |
 | Sonarr | `linuxserver/sonarr` | `4.0.20.3014-ls10` |
 | Prowlarr | `ghcr.io/linuxserver/prowlarr` | `3.2.1.5871-ls174` |
-| Radarr | `linuxserver/radarr` | `6.4.4.10685-ls327` |
+| Radarr | `linuxserver/radarr` | `7.1.2.11103-ls332` |
 
 Prowlarr's LinuxServer image documents `latest` for stable releases, `develop`
 for its develop branch, and `nightly` for nightly builds. This deployment
