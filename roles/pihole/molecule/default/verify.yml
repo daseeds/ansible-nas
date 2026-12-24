@@ -1,0 +1,139 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Load role defaults for verification
+      ansible.builtin.include_vars:
+        file: ../../defaults/main.yml
+        name: pihole_role_defaults
+
+    - name: Verify Pi-hole is opt-in by default with pinned image and LAN service defaults
+      ansible.builtin.assert:
+        that:
+          - pihole_role_defaults.pihole_enabled is false
+          - pihole_role_defaults.pihole_container_name == 'pihole'
+          - pihole_role_defaults.pihole_image_name == 'pihole/pihole'
+          - pihole_role_defaults.pihole_image_version == '2026.12.0'
+          - pihole_role_defaults.pihole_memory == '512m'
+          - pihole_role_defaults.pihole_interface == 'eth0'
+          - pihole_role_defaults.pihole_dns_listening_mode == 'BIND'
+          - pihole_role_defaults.pihole_dns_port == '53'
+          - pihole_role_defaults.pihole_dns_upstreams == ['192.168.1.1']
+          - pihole_role_defaults.pihole_web_port == '8098'
+          - pihole_role_defaults.pihole_dhcp_enabled is false
+          - pihole_role_defaults.pihole_dhcp_ipv6 is false
+          - pihole_role_defaults.pihole_ntp_ipv4_active is false
+          - pihole_role_defaults.pihole_ntp_ipv6_active is false
+          - pihole_role_defaults.pihole_ntp_sync_active is false
+
+    - name: Test that missing, empty, and placeholder vault passwords are rejected
+      ansible.builtin.include_tasks: tasks/reject_invalid_password.yml
+      loop:
+        - ""
+        - "   "
+        - "changeme"
+        - "change-me"
+        - "change me"
+        - "change_me"
+        - "replace-me"
+        - "replace_me"
+        - "REPLACE_WITH_PIHOLE_WEB_PASSWORD"
+        - "placeholder"
+        - "your-password-here"
+        - "your_pihole_web_password"
+        - "your pi-hole admin password here"
+        - "<your-password-here>"
+        - "password"
+        - "example"
+        - "none"
+        - "null"
+      loop_control:
+        loop_var: invalid_vault_pihole_web_password
+
+    - name: Get Pi-hole container info
+      community.docker.docker_container_info:
+        name: "{{ pihole_role_defaults.pihole_container_name }}"
+      register: pihole_info
+
+    - name: Verify the Pi-hole container is running with the managed configuration
+      ansible.builtin.assert:
+        that:
+          - pihole_info.exists
+          - pihole_info.container.State.Status == 'running'
+          - pihole_info.container.State.Restarting == false
+          - pihole_info.container.Config.Image == pihole_expected_image
+          - pihole_info.container.HostConfig.NetworkMode == 'host'
+          - pihole_info.container.HostConfig.RestartPolicy.Name == 'unless-stopped'
+          - pihole_info.container.HostConfig.Memory == 536870912
+          - (pihole_info.container.HostConfig.Privileged | default(false)) == false
+          - (pihole_info.container.HostConfig.CapAdd | default([])) == ['NET_ADMIN']
+          - (pihole_info.container.HostConfig.PortBindings | default({}, true)) | length == 0
+          - >-
+            (pihole_info.container.Config.Labels | default({}, true) | dict2items |
+            selectattr('key', 'match', '^traefik\\.') | list | length) == 0
+          - >-
+            (pihole_info.container.Mounts | default([]) |
+            selectattr('Destination', 'equalto', '/etc/pihole') | list | length) == 1
+          - >-
+            (pihole_info.container.Mounts | default([]) |
+            selectattr('Destination', 'equalto', '/etc/dnsmasq.d') | list | length) == 1
+
+    - name: Verify Pi-hole persisted directories are under the Docker data directory
+      ansible.builtin.assert:
+        that:
+          - >-
+            ((pihole_info.container.Mounts | default([]) |
+            selectattr('Destination', 'equalto', '/etc/pihole') | first).Source)
+            == (docker_home ~ '/pihole/etc-pihole')
+          - >-
+            ((pihole_info.container.Mounts | default([]) |
+            selectattr('Destination', 'equalto', '/etc/dnsmasq.d') | first).Source)
+            == (docker_home ~ '/pihole/etc-dnsmasq.d')
+
+    - name: Verify Pi-hole effective environment configuration
+      ansible.builtin.assert:
+        that:
+          - ("TZ=" ~ ansible_nas_timezone) in pihole_info.container.Config.Env
+          - >-
+            ('FTLCONF_webserver_api_password=' ~ vault_pihole_web_password) in
+            pihole_info.container.Config.Env
+          - "'FTLCONF_webserver_port=18098' in pihole_info.container.Config.Env"
+          - "'FTLCONF_dns_upstreams=192.168.1.1' in pihole_info.container.Config.Env"
+          - "'FTLCONF_dns_interface=lo' in pihole_info.container.Config.Env"
+          - "'FTLCONF_dns_listeningMode=BIND' in pihole_info.container.Config.Env"
+          - "'FTLCONF_dns_port=5353' in pihole_info.container.Config.Env"
+          - "'FTLCONF_dhcp_active=false' in pihole_info.container.Config.Env"
+          - "'FTLCONF_dhcp_ipv6=false' in pihole_info.container.Config.Env"
+          - "'FTLCONF_dhcp_start=192.0.2.20' in pihole_info.container.Config.Env"
+          - "'FTLCONF_dhcp_end=192.0.2.100' in pihole_info.container.Config.Env"
+          - "'FTLCONF_dhcp_router=192.0.2.1' in pihole_info.container.Config.Env"
+          - "'FTLCONF_dhcp_netmask=255.255.255.0' in pihole_info.container.Config.Env"
+          - "'FTLCONF_dhcp_leaseTime=24h' in pihole_info.container.Config.Env"
+          - >-
+            'FTLCONF_dhcp_hosts=02:00:00:00:00:01,192.0.2.20' in
+            pihole_info.container.Config.Env
+          - "'FTLCONF_ntp_ipv4_active=false' in pihole_info.container.Config.Env"
+          - "'FTLCONF_ntp_ipv6_active=false' in pihole_info.container.Config.Env"
+          - "'FTLCONF_ntp_sync_active=false' in pihole_info.container.Config.Env"
+
+    - name: Verify the Pi-hole web interface responds on the test port
+      community.docker.docker_container_exec:
+        container: "{{ pihole_role_defaults.pihole_container_name }}"
+        command: >-
+          curl -sS -o /dev/null -w '%{http_code}'
+          http://127.0.0.1:{{ pihole_web_port }}/admin/
+      register: pihole_web
+      until: >-
+        pihole_web.rc == 0 and
+        (pihole_web.stdout | int) >= 200 and
+        (pihole_web.stdout | int) < 500
+      retries: 12
+      delay: 5
+
+    - name: Assert the Pi-hole web interface returned an HTTP response
+      ansible.builtin.assert:
+        that:
+          - pihole_web.rc == 0
+          - pihole_web.stdout | int >= 200
+          - pihole_web.stdout | int < 500

@@ -1,0 +1,91 @@
+---
+- name: Start Pi-hole
+  block:
+    - name: Validate the Pi-hole web administration password
+      ansible.builtin.assert:
+        that:
+          - pihole_web_password is not none
+          - pihole_web_password | string | trim | length > 0
+          - >-
+            (pihole_web_password | string | trim) is not match(
+            '(?i)^(?:changeme|change[-_ ]?me|placeholder|replace[-_ ]?me|'
+            ~ 'replace[-_ ]?with.*|your[-_ ]?(?:pi[-_ ]?hole[-_ ]?)?'
+            ~ '(?:web[-_ ]?)?(?:admin[-_ ]?)?password.*|'
+            ~ 'password|<.*>|example|none|null)$')
+        fail_msg: >-
+          Pi-hole requires a non-empty web administration password, and
+          placeholder values are not accepted. Store the Pi-hole admin
+          password as vault_pihole_web_password in Ansible Vault.
+
+    - name: Validate the Pi-hole LAN interface
+      ansible.builtin.assert:
+        that:
+          - pihole_interface is not none
+          - pihole_interface | string | trim | length > 0
+        fail_msg: >-
+          Pi-hole requires a LAN interface name in pihole_interface so DNS and
+          DHCP bind to the LAN rather than the loopback resolver.
+
+    - name: Create Pi-hole directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ pihole_etc_directory }}"
+        - "{{ pihole_dnsmasq_directory }}"
+
+    - name: Start the Pi-hole container
+      community.docker.docker_container:
+        name: "{{ pihole_container_name }}"
+        image: "{{ pihole_image_name }}:{{ pihole_image_version }}"
+        pull: true
+        state: started
+        restart_policy: unless-stopped
+        memory: "{{ pihole_memory }}"
+        network_mode: host
+        capabilities:
+          - NET_ADMIN
+        volumes:
+          - "{{ pihole_etc_directory }}:/etc/pihole:rw"
+          - "{{ pihole_dnsmasq_directory }}:/etc/dnsmasq.d:rw"
+        env: "{{ pihole_environment }}"
+      vars:
+        pihole_environment: >-
+          {{
+            {
+              'TZ': ansible_nas_timezone,
+              'FTLCONF_webserver_api_password': pihole_web_password,
+              'FTLCONF_webserver_port': pihole_web_port | string,
+              'FTLCONF_dns_upstreams': pihole_dns_upstreams | join(';'),
+              'FTLCONF_dns_interface': pihole_interface,
+              'FTLCONF_dns_listeningMode': pihole_dns_listening_mode,
+              'FTLCONF_dns_port': pihole_dns_port | string,
+              'FTLCONF_dhcp_active': 'true' if pihole_dhcp_enabled | bool else 'false',
+              'FTLCONF_dhcp_ipv6': 'true' if pihole_dhcp_ipv6 | bool else 'false',
+              'FTLCONF_ntp_ipv4_active': 'true' if pihole_ntp_ipv4_active | bool else 'false',
+              'FTLCONF_ntp_ipv6_active': 'true' if pihole_ntp_ipv6_active | bool else 'false',
+              'FTLCONF_ntp_sync_active': 'true' if pihole_ntp_sync_active | bool else 'false'
+            }
+            | combine({'FTLCONF_dhcp_start': pihole_dhcp_start | string}
+                      if pihole_dhcp_start | string | length > 0 else {})
+            | combine({'FTLCONF_dhcp_end': pihole_dhcp_end | string}
+                      if pihole_dhcp_end | string | length > 0 else {})
+            | combine({'FTLCONF_dhcp_router': pihole_dhcp_router | string}
+                      if pihole_dhcp_router | string | length > 0 else {})
+            | combine({'FTLCONF_dhcp_netmask': pihole_dhcp_netmask | string}
+                      if pihole_dhcp_netmask | string | length > 0 else {})
+            | combine({'FTLCONF_dhcp_leaseTime': pihole_dhcp_lease_time | string}
+                      if pihole_dhcp_lease_time | string | length > 0 else {})
+            | combine({'FTLCONF_dhcp_hosts': pihole_dhcp_hosts | join(';')}
+                      if pihole_dhcp_hosts | length > 0 else {})
+          }}
+      no_log: true
+
+- name: Stop Pi-hole
+  block:
+    - name: Stop Pi-hole
+      community.docker.docker_container:
+        name: "{{ pihole_container_name }}"
+        state: absent
+  when: pihole_enabled is false
