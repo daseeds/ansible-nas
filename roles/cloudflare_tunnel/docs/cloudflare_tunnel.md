@@ -81,17 +81,17 @@ operator workflow with three steps:
 
 Public hostname ingress rules are managed only in the Cloudflare Zero Trust
 dashboard under the tunnel's **Public Hostname** settings. The role does not
-template or change ingress rules. In the `daseeds` deployment, the Glances and
-Immich routes stay dashboard-managed. The dead `nextcloud.hivehub.fr` route was
-removed from Cloudflare because Nextcloud is disabled; do not restore it.
+template or change ingress rules. The Glances and Immich routes remain
+dashboard-managed. The dead `nextcloud.hivehub.fr` route was removed from
+Cloudflare because Nextcloud is disabled; do not restore it.
 
 ## Pinned image updates
 
 The role pins the official `cloudflare/cloudflared` image to
-`cloudflare_tunnel_image_version` (default `2026.12.2`). It starts the image
-with `tunnel run`, relying on the image entrypoint's built-in
-`--no-autoupdate` behavior, so automatic in-container updates are disabled and
-image changes happen only during an operator-controlled deployment.
+`cloudflare_tunnel_image_version` (default `2026.12.2`). It leaves the image
+entrypoint unchanged and runs `tunnel run`. The image sets `NO_AUTOUPDATE=true`
+by default, so automatic in-container updates are disabled and image changes
+happen only during an operator-controlled deployment.
 
 Update the image deliberately:
 

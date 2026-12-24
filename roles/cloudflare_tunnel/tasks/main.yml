@@ -7,17 +7,10 @@
           - cloudflare_tunnel_token is not none
           - cloudflare_tunnel_token | string | trim | length > 0
           - >-
-            (cloudflare_tunnel_token | string | trim | lower) not in
-            ['changeme', 'change-me', 'change_me', 'placeholder',
-             'replace-me', 'replace_me', 'your-token-here',
-             'your_token_here', 'your tunnel token here', 'example',
-             'none', 'null']
-          - "'replace' not in (cloudflare_tunnel_token | string | lower)"
-          - "'placeholder' not in (cloudflare_tunnel_token | string | lower)"
-          - "'changeme' not in (cloudflare_tunnel_token | string | lower)"
-          - "'your-token' not in (cloudflare_tunnel_token | string | lower)"
-          - "'your_token' not in (cloudflare_tunnel_token | string | lower)"
-          - "'<your' not in (cloudflare_tunnel_token | string | lower)"
+            (cloudflare_tunnel_token | string | trim) is not match(
+            '(?i)^(?:changeme|change[-_ ]?me|placeholder|replace[-_ ]?me|'
+            ~ 'replace[-_ ]?with.*|your[-_ ]?token.*|'
+            ~ 'your[-_ ]?tunnel[-_ ]?token.*|<.*>|example|none|null)$')
         fail_msg: >-
           Cloudflare Tunnel requires a non-empty tunnel token, and placeholder
           values are not accepted. Store the tunnel token from the Cloudflare

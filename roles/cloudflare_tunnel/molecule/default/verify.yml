@@ -17,16 +17,27 @@
           - cloudflare_tunnel_role_defaults.cloudflare_tunnel_image_version == '2026.12.2'
           - cloudflare_tunnel_role_defaults.cloudflare_tunnel_memory == '256m'
 
-    - name: Test that missing and placeholder tokens are rejected
+    - name: Test that missing, empty, and placeholder vault tokens are rejected
       ansible.builtin.include_tasks: tasks/reject_invalid_token.yml
       loop:
         - ""
         - "   "
+        - "changeme"
+        - "change-me"
+        - "change_me"
         - "replace-me"
+        - "replace_me"
+        - "REPLACE_WITH_CLOUDFLARE_TUNNEL_TOKEN"
         - "placeholder"
+        - "your-token-here"
+        - "your_token_here"
+        - "your tunnel token here"
         - "<your-token-here>"
+        - "example"
+        - "none"
+        - "null"
       loop_control:
-        loop_var: invalid_cloudflare_tunnel_token
+        loop_var: invalid_vault_cloudflare_tunnel_token
 
     - name: Get Cloudflare Tunnel container info
       community.docker.docker_container_info:
