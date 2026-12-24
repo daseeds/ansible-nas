@@ -20,7 +20,6 @@
     - name: Test that missing, empty, and placeholder vault tokens are rejected
       ansible.builtin.include_tasks: tasks/reject_invalid_token.yml
       loop:
-        - "{{ lookup('env', 'CLOUDFLARE_TUNNEL_MISSING_VAULT_TOKEN') | default('', true) }}"
         - ""
         - "   "
         - "changeme"
