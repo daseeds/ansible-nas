@@ -22,13 +22,16 @@
           - "'::/0' not in prowlarr_vpn_lan_subnets"
           - prowlarr_vpn_wireguard_private_key | length > 0
           - prowlarr_vpn_wireguard_addresses | length > 0
+          - "':' not in prowlarr_vpn_wireguard_addresses"
+          - "':' not in prowlarr_vpn_wireguard_allowed_ips"
           - prowlarr_vpn_wireguard_public_key | length > 0
           - prowlarr_vpn_wireguard_endpoint_ip | length > 0
           - prowlarr_vpn_wireguard_endpoint_port | length > 0
         fail_msg: >-
           Prowlarr VPN needs an enabled Prowlarr service, a LAN-only UI bind
-          address, configured LAN exceptions, and WireGuard values from Ansible
-          Vault.
+          address, configured LAN exceptions, and IPv4 WireGuard values from
+          Ansible Vault. Use only the IPv4 interface Address from Proton's
+          WireGuard config; IPv6 WireGuard addresses are not supported.
       when: prowlarr_vpn_enabled | bool
 
     - name: Create the dedicated Prowlarr VPN Docker network

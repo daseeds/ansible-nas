@@ -38,4 +38,4 @@ prowlarr_vpn_wireguard_public_key: "{{ vault_prowlarr_vpn_wireguard_public_key |
 prowlarr_vpn_wireguard_preshared_key: "{{ vault_prowlarr_vpn_wireguard_preshared_key | default('') }}"
 prowlarr_vpn_wireguard_endpoint_ip: "{{ vault_prowlarr_vpn_wireguard_endpoint_ip | default('') }}"
 prowlarr_vpn_wireguard_endpoint_port: "{{ vault_prowlarr_vpn_wireguard_endpoint_port | default('') }}"
-prowlarr_vpn_wireguard_allowed_ips: "0.0.0.0/0,::/0"
+prowlarr_vpn_wireguard_allowed_ips: "0.0.0.0/0"

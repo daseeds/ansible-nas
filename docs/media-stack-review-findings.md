@@ -131,6 +131,13 @@ connections through `prowlarr_vpn_lan_subnets`; qBittorrent and the NAS remain o
 their normal network. The live Proton egress, fail-closed, LAN API, and
 qBittorrent-route checks remain a manual operator acceptance step.
 
+Gluetun requires an IPv4 WireGuard interface address. If the Proton
+configuration's `[Interface] Address` contains both IPv4 and IPv6 addresses,
+store only the IPv4 `x.x.x.x/32` value in
+`vault_prowlarr_vpn_wireguard_addresses`. The role rejects IPv6 addresses and
+uses an IPv4-only default for `prowlarr_vpn_wireguard_allowed_ips`; otherwise
+Gluetun logs `interface address is IPv6 but IPv6 is not supported` and exits.
+
 ### Media image versions
 
 Jellyfin, Sonarr, Prowlarr, and Radarr now use explicit, inventory-overridable

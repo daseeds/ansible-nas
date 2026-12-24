@@ -59,11 +59,16 @@ matching value from the Proton configuration):
 
 ```yaml
 vault_prowlarr_vpn_wireguard_private_key: "REPLACE_WITH_PRIVATE_KEY"
-vault_prowlarr_vpn_wireguard_addresses: "REPLACE_WITH_INTERFACE_ADDRESS"
+vault_prowlarr_vpn_wireguard_addresses: "REPLACE_WITH_IPV4_INTERFACE_ADDRESS"
 vault_prowlarr_vpn_wireguard_public_key: "REPLACE_WITH_SERVER_PUBLIC_KEY"
 vault_prowlarr_vpn_wireguard_endpoint_ip: "REPLACE_WITH_SERVER_IP"
 vault_prowlarr_vpn_wireguard_endpoint_port: "REPLACE_WITH_SERVER_PORT"
 ```
+
+Use only the IPv4 address from Proton's `[Interface] Address` line, for example
+`10.2.0.2/32`. If Proton provides both IPv4 and IPv6 addresses, omit the IPv6
+address. Gluetun's WireGuard setup rejects IPv6 interface addresses with an
+error like `interface address is IPv6 but IPv6 is not supported`.
 
 If the Proton configuration includes a preshared key, also add
 `vault_prowlarr_vpn_wireguard_preshared_key` to the encrypted file. Otherwise
