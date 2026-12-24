@@ -22,7 +22,6 @@
           Cloudflare Tunnel requires a non-empty tunnel token, and placeholder
           values are not accepted. Store the tunnel token from the Cloudflare
           Zero Trust dashboard as vault_cloudflare_tunnel_token in Ansible Vault.
-      no_log: true
 
     - name: Start the Cloudflare Tunnel container
       community.docker.docker_container:
