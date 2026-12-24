@@ -285,10 +285,10 @@ zwavejs_enabled: true
 # before deploying; the role validation fails clearly if the secret is missing.
 pihole_enabled: true
 pihole_interface: "enp3s0"
+pihole_web_bind_address: "192.168.1.99"
 pihole_web_port: "8098"
 pihole_dns_upstreams:
   - "192.168.1.1"
-pihole_web_password: "{{ vault_pihole_web_password | default('') }}"
 # Stage the DHCPv4 settings and reservations for the SFR NB6VAC cutover, but
 # keep Pi-hole DHCP disabled until the operator explicitly approves activation.
 # The router remains the DHCPv4 server and no router configuration is automated.

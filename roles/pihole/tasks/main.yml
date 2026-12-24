@@ -20,7 +20,6 @@
         pull: true
         state: started
         restart_policy: unless-stopped
-        memory: "{{ pihole_memory }}"
         network_mode: host
         capabilities:
           - NET_ADMIN
@@ -29,12 +28,18 @@
           - "{{ pihole_dnsmasq_directory }}:/etc/dnsmasq.d:rw"
         env: "{{ pihole_environment }}"
       vars:
+        pihole_web_bind_address_value: >-
+          {{ pihole_web_bind_address | default('', true) | string | trim }}
         pihole_environment: >-
           {{
             {
               'TZ': ansible_nas_timezone,
               'FTLCONF_webserver_api_password': pihole_web_password,
-              'FTLCONF_webserver_port': pihole_web_port | string,
+              'FTLCONF_webserver_port': (
+                (pihole_web_bind_address_value ~ ':' ~ (pihole_web_port | string))
+                if (pihole_web_bind_address_value | length > 0)
+                else (pihole_web_port | string)
+              ),
               'FTLCONF_dns_upstreams': pihole_dns_upstreams | join(';'),
               'FTLCONF_dns_interface': pihole_interface,
               'FTLCONF_dns_listeningMode': pihole_dns_listening_mode,
@@ -42,21 +47,21 @@
               'FTLCONF_dhcp_active': 'true' if pihole_dhcp_enabled | bool else 'false',
               'FTLCONF_dhcp_ipv6': 'true' if pihole_dhcp_ipv6 | bool else 'false',
               'FTLCONF_ntp_ipv4_active': 'true' if pihole_ntp_ipv4_active | bool else 'false',
-              'FTLCONF_ntp_ipv6_active': 'true' if pihole_ntp_ipv6_active | bool else 'false',
-              'FTLCONF_ntp_sync_active': 'true' if pihole_ntp_sync_active | bool else 'false'
+              'FTLCONF_ntp_ipv6_active': 'true' if pihole_ntp_ipv6_active | bool else 'false'
             }
-            | combine({'FTLCONF_dhcp_start': pihole_dhcp_start | string}
-                      if pihole_dhcp_start | string | length > 0 else {})
-            | combine({'FTLCONF_dhcp_end': pihole_dhcp_end | string}
-                      if pihole_dhcp_end | string | length > 0 else {})
-            | combine({'FTLCONF_dhcp_router': pihole_dhcp_router | string}
-                      if pihole_dhcp_router | string | length > 0 else {})
-            | combine({'FTLCONF_dhcp_netmask': pihole_dhcp_netmask | string}
-                      if pihole_dhcp_netmask | string | length > 0 else {})
-            | combine({'FTLCONF_dhcp_leaseTime': pihole_dhcp_lease_time | string}
-                      if pihole_dhcp_lease_time | string | length > 0 else {})
-            | combine({'FTLCONF_dhcp_hosts': pihole_dhcp_hosts | join(';')}
-                      if pihole_dhcp_hosts | length > 0 else {})
+            | combine(
+                {
+                  'FTLCONF_dhcp_start': pihole_dhcp_start | default('', true) | string,
+                  'FTLCONF_dhcp_end': pihole_dhcp_end | default('', true) | string,
+                  'FTLCONF_dhcp_router': pihole_dhcp_router | default('', true) | string,
+                  'FTLCONF_dhcp_netmask': pihole_dhcp_netmask | default('', true) | string,
+                  'FTLCONF_dhcp_leaseTime': pihole_dhcp_lease_time | default('', true) | string,
+                  'FTLCONF_dhcp_hosts': pihole_dhcp_hosts | join(';')
+                }
+                | dict2items
+                | rejectattr('value', 'equalto', '')
+                | items2dict
+              )
           }}
       no_log: true
   when: pihole_enabled | bool
