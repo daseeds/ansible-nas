@@ -167,6 +167,13 @@ now defaults to 1 GB of memory and 2 GB of memory-plus-swap. Managing
 `memory_swap` alongside `memory` also lets Docker update the existing container
 without the memoryswap-limit conflict.
 
+FlareSolverr also originally used the NAS router DNS, which could not resolve
+some indexer domains (for example `x1337x.eu`) and sent its browser traffic
+outside the VPN. The Daseeds inventory now places FlareSolverr in the Prowlarr
+VPN gateway network namespace with the gateway resolver, and maps
+`flaresolverr.lan` to `127.0.0.1` inside that namespace. The playbook order was
+updated so Prowlarr creates the gateway/resolver before FlareSolverr starts.
+
 ### Redeploy findings
 
 After the inventory/Vault layout fix and IPv4 WireGuard address correction, the

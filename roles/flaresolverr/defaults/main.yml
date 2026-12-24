@@ -7,6 +7,8 @@ flaresolverr_config_directory: "{{ docker_home }}/flaresolverr"
 
 # network
 flaresolverr_port: "8191"
+flaresolverr_network_mode: "bridge"
+flaresolverr_resolv_conf_path: ""
 
 # specs
 flaresolverr_memory: 1g

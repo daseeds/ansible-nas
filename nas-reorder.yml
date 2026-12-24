@@ -147,10 +147,6 @@
       tags:
         - firefly
 
-    - role: flaresolverr
-      tags:
-        - flaresolverr
-
     - role: freshrss
       tags:
         - freshrss
@@ -362,6 +358,10 @@
     - role: prowlarr
       tags:
         - prowlarr
+
+    - role: flaresolverr
+      tags:
+        - flaresolverr
 
     - role: promtail
       tags:

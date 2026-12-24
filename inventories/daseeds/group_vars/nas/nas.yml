@@ -243,6 +243,10 @@ stats_enabled: false
 n8n_enabled: false
 newt_enabled: false
 flaresolverr_enabled: true
+# FlareSolverr fetches indexer pages for Prowlarr, so route it through the
+# Prowlarr VPN gateway namespace and DNS.
+flaresolverr_network_mode: "container:prowlarr-vpn"
+flaresolverr_resolv_conf_path: "{{ docker_home }}/prowlarr-vpn/resolv.conf"
 utorrent_enabled: false
 qbittorrent_enabled: true
 prowlarr_enabled: true
@@ -257,7 +261,8 @@ prowlarr_etc_hosts:
   sonarr.lan: "192.168.1.99"
   radarr.lan: "192.168.1.99"
   lidarr.lan: "192.168.1.99"
-  flaresolverr.lan: "192.168.1.99"
+  # FlareSolverr shares the Prowlarr VPN network namespace.
+  flaresolverr.lan: "127.0.0.1"
   prowlarr.lan: "192.168.1.99"
 prowlarr_image_version: "3.2.1.5871-ls174"
 lidarr_enabled: true

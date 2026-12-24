@@ -13,10 +13,14 @@
         name: "{{ flaresolverr_container_name }}"
         image: flaresolverr/flaresolverr
         pull: true
-        volumes:
-          - "{{ flaresolverr_config_directory }}:/config:rw"
-        ports:
-          - "{{ flaresolverr_port }}:8191"
+        volumes: >-
+          {{
+            [flaresolverr_config_directory ~ ':/config:rw']
+            + ([flaresolverr_resolv_conf_path ~ ':/etc/resolv.conf:ro']
+               if flaresolverr_resolv_conf_path | length > 0 else [])
+          }}
+        ports: "{{ omit if flaresolverr_network_mode != 'bridge' else [flaresolverr_port ~ ':8191'] }}"
+        network_mode: "{{ flaresolverr_network_mode }}"
         env:
           TZ: "{{ ansible_nas_timezone }}"
         restart_policy: unless-stopped
