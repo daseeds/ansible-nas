@@ -1,6 +1,6 @@
 # Manage the Cloudflare Tunnel with Ansible
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
@@ -96,3 +96,11 @@ The tunnel's public hostname ingress rules remain managed in the Cloudflare Zero
 - The legacy unmanaged container currently runs from `cloudflare/cloudflared:latest` with a token visible in its command arguments; rotating that token is part of the migration.
 - The current tunnel publishes Glances, Immich, and previously Nextcloud through dashboard-managed hostname routes; only the dead Nextcloud route has been removed.
 - The repository's current validation baseline notes pre-existing Ansible-lint violations and that full validation requires the Podman dev container environment.
+
+## Completion
+
+Implemented on the `cloudflare-tunnel` integration branch through commits `393803bb`, `301d8365`, `246186ee`, `a0fad902`, `9494ec1d`, `97208699`, `3e9e83a2`, and `004cd612`.
+
+The opt-in `cloudflare_tunnel` role manages the `cloudflare-tunnel` container from pinned `cloudflare/cloudflared:2026.12.2` with the vault-provided token in `TUNNEL_TOKEN`, bridge networking, a 256 MB limit, `tunnel run`, and no ports or Traefik labels; disabling removes it. `daseeds` enables the role with the vault secret reference noted, documentation covers setup, token rotation, dashboard-managed ingress, image updates, and manual legacy-container cutover, and the glossary defines **Cloudflare Tunnel**.
+
+Ansible syntax check, role Ansible lint, YAML lint on the role, Markdown lint on changed files, and the Node 18 website build passed. Molecule could not run because no container runtime is available here; manual acceptance on `athena`, vault token rotation, and legacy container removal remain operator steps.

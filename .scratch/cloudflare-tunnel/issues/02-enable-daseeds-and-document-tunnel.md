@@ -4,10 +4,18 @@
 
 **Blocked by:** 01 — Manage the Cloudflare Tunnel container with a new opt-in role
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `daseeds` deployment enables the Cloudflare Tunnel role with the vault secret reference noted for the operator.
-- [ ] User-facing application documentation covers enablement, vault token setup, token rotation, dashboard-managed ingress, pinned image updates, and migration from an unmanaged `cloudflared` container.
-- [ ] Documentation records the removed dead Nextcloud hostname route and states that vault updates, rotation, and legacy container removal are manual operator steps.
-- [ ] **Cloudflare Tunnel** is defined in the project glossary consistent with repository vocabulary.
-- [ ] Markdown lint and website documentation build pass where the validation environment permits.
+- [x] `daseeds` deployment enables the Cloudflare Tunnel role with the vault secret reference noted for the operator.
+- [x] User-facing application documentation covers enablement, vault token setup, token rotation, dashboard-managed ingress, pinned image updates, and migration from an unmanaged `cloudflared` container.
+- [x] Documentation records the removed dead Nextcloud hostname route and states that vault updates, rotation, and legacy container removal are manual operator steps.
+- [x] **Cloudflare Tunnel** is defined in the project glossary consistent with repository vocabulary.
+- [x] Markdown lint and website documentation build pass where the validation environment permits.
+
+## Answer
+
+Implemented on `cloudflare-tunnel` in `a0fad902` and merged in `9494ec1d`, with documentation and test corrections from code review in `97208699`, `3e9e83a2`, and `004cd612`.
+
+`inventories/daseeds/group_vars/nas/nas.yml` enables `cloudflare_tunnel_enabled` with an operator note to store `vault_cloudflare_tunnel_token` in the encrypted group-vars vault. The role and website documentation cover enablement, vault setup, dashboard-managed ingress, token rotation, pinned image updates, and manual legacy-container cutover, and record that `nextcloud.hivehub.fr` was removed. `GLOSSARY.md` defines **Cloudflare Tunnel**, and `README.md` lists the application.
+
+Markdown lint on changed files and the Node 18 website build passed. Vault updates, token rotation, and legacy container removal remain manual operator steps; Molecule still needs a container runtime to execute.
