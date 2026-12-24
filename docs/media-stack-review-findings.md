@@ -163,7 +163,9 @@ ownership.
 Prowlarr resolved the `.lan` names for Sonarr, Radarr, and Lidarr but
 FlareSolverr timed out because its old 200 MB memory limit was too low for
 Chromium, causing OOM kills and browser startup timeouts. The FlareSolverr role
-now defaults to 1 GB of memory.
+now defaults to 1 GB of memory and 2 GB of memory-plus-swap. Managing
+`memory_swap` alongside `memory` also lets Docker update the existing container
+without the memoryswap-limit conflict.
 
 ### Redeploy findings
 

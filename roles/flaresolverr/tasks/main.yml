@@ -21,6 +21,7 @@
           TZ: "{{ ansible_nas_timezone }}"
         restart_policy: unless-stopped
         memory: "{{ flaresolverr_memory }}"
+        memory_swap: "{{ flaresolverr_memory_swap }}"
         labels:
           traefik.enable: "{{ flaresolverr_available_externally | string }}"
           traefik.http.routers.flaresolverr.rule: "Host(`flaresolverr.{{ ansible_nas_domain }}`)"

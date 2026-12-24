@@ -10,6 +10,7 @@ flaresolverr_port: "8191"
 
 # specs
 flaresolverr_memory: 1g
+flaresolverr_memory_swap: 2g
 
 # docker
 flaresolverr_container_name: flaresolverr
