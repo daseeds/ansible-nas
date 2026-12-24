@@ -19,6 +19,7 @@
           - pihole_role_defaults.pihole_dns_listening_mode == 'BIND'
           - pihole_role_defaults.pihole_dns_port == '53'
           - pihole_role_defaults.pihole_dns_upstreams == ['192.168.1.1']
+          - pihole_role_defaults.pihole_dns_hosts == {}
           - pihole_role_defaults.pihole_web_bind_address == ''
           - pihole_role_defaults.pihole_web_port == '8098'
           - pihole_role_defaults.pihole_dhcp_enabled is false
@@ -62,6 +63,23 @@
             that:
               - "'Pi-hole' in ansible_failed_result.msg"
               - "'pihole_web_bind_address' in ansible_failed_result.msg"
+
+    - name: Test that invalid local DNS records are rejected
+      ansible.builtin.include_tasks: tasks/reject_invalid_dns_hosts.yml
+      loop:
+        - name: non-mapping DNS hosts
+          value: ["192.0.2.99 athena"]
+          error: "pihole_dns_hosts"
+        - name: invalid DNS hostname
+          value:
+            "bad host": "192.0.2.99"
+          error: "bad host"
+        - name: invalid DNS record address
+          value:
+            athena: "192.0.2.999"
+          error: "192.0.2.999"
+      loop_control:
+        loop_var: invalid_pihole_dns_hosts_case
 
     - name: Test that invalid or incomplete DHCPv4 configuration is rejected
       ansible.builtin.include_tasks: tasks/reject_invalid_dhcp.yml
@@ -207,6 +225,9 @@
           - "'FTLCONF_dns_interface=lo' in pihole_info.container.Config.Env"
           - "'FTLCONF_dns_listeningMode=BIND' in pihole_info.container.Config.Env"
           - "'FTLCONF_dns_port=5353' in pihole_info.container.Config.Env"
+          - >-
+            'FTLCONF_dns_hosts=192.0.2.99 athena;192.0.2.99 portainer.lan;192.0.2.99 qbittorrent'
+            in pihole_info.container.Config.Env
           - "'FTLCONF_dhcp_active=false' in pihole_info.container.Config.Env"
           - "'FTLCONF_dhcp_ipv6=false' in pihole_info.container.Config.Env"
           - "'FTLCONF_dhcp_start=192.0.2.20' in pihole_info.container.Config.Env"

@@ -30,6 +30,12 @@
       vars:
         pihole_web_bind_address_value: >-
           {{ pihole_web_bind_address | default('', true) | string | trim }}
+        pihole_dns_hosts_value: >-
+          {%- set entries = [] -%}
+          {%- for hostname, address in (pihole_dns_hosts | default({}, true) | dictsort) -%}
+          {%- set _ = entries.append((address | string | trim) ~ ' ' ~ (hostname | string | trim)) -%}
+          {%- endfor -%}
+          {{- entries | join(';') -}}
         pihole_environment: >-
           {{
             {
@@ -51,6 +57,7 @@
             }
             | combine(
                 {
+                  'FTLCONF_dns_hosts': pihole_dns_hosts_value,
                   'FTLCONF_dhcp_start': pihole_dhcp_start | default('', true) | string,
                   'FTLCONF_dhcp_end': pihole_dhcp_end | default('', true) | string,
                   'FTLCONF_dhcp_router': pihole_dhcp_router | default('', true) | string,

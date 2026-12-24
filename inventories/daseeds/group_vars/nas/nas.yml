@@ -290,6 +290,26 @@ pihole_web_bind_address: "192.168.1.99"
 pihole_web_port: "8098"
 pihole_dns_upstreams:
   - "192.168.1.1"
+# Local LAN names formerly managed by the SFR box. Clients using Pi-hole as
+# their DNS resolver resolve these names to the NAS LAN address.
+pihole_dns_hosts:
+  athena: "192.168.1.99"
+  flaresolverr.lan: "192.168.1.99"
+  homeassistant.lan: "192.168.1.99"
+  immich.lan: "192.168.1.99"
+  jellyfin.lan: "192.168.1.99"
+  lidarr.lan: "192.168.1.99"
+  musicassistant.lan: "192.168.1.99"
+  nextcloud.lan: "192.168.1.99"
+  pihole.lan: "192.168.1.99"
+  portainer.lan: "192.168.1.99"
+  prowlarr.lan: "192.168.1.99"
+  qbittorrent: "192.168.1.99"
+  qbittorrent.lan: "192.168.1.99"
+  radarr.lan: "192.168.1.99"
+  seerr.lan: "192.168.1.99"
+  sonarr.lan: "192.168.1.99"
+  xyops.lan: "192.168.1.99"
 # Stage the DHCPv4 settings and reservations for the SFR NB6VAC cutover, but
 # keep Pi-hole DHCP disabled until the operator explicitly approves activation.
 # The router remains the DHCPv4 server and no router configuration is automated.

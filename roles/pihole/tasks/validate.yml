@@ -3,6 +3,8 @@
   vars:
     pihole_ipv4_address_regex: >-
       (?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}
+    pihole_dns_hostname_regex: >-
+      ^(?=.{1,253}\Z)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\Z
     pihole_web_bind_address_value: "{{ pihole_web_bind_address | default('', true) | string | trim }}"
     pihole_dhcp_start_value: "{{ pihole_dhcp_start | default('', true) | string | trim }}"
     pihole_dhcp_end_value: "{{ pihole_dhcp_end | default('', true) | string | trim }}"
@@ -26,6 +28,47 @@
         fail_msg: >-
           Pi-hole requires a LAN interface name in pihole_interface so DNS and
           DHCP bind to the LAN rather than the loopback resolver.
+
+    - name: Validate the Pi-hole local DNS records mapping
+      ansible.builtin.assert:
+        that:
+          - pihole_dns_hosts is defined
+          - pihole_dns_hosts is not none
+          - pihole_dns_hosts is not string
+          - pihole_dns_hosts is mapping
+        fail_msg: >-
+          Pi-hole requires pihole_dns_hosts to be a mapping of local hostnames
+          to IPv4 addresses.
+
+    - name: Validate each Pi-hole local DNS record
+      ansible.builtin.assert:
+        that:
+          - pihole_dns_invalid_hostnames | length == 0
+          - pihole_dns_invalid_addresses | length == 0
+        fail_msg: >-
+          Pi-hole pihole_dns_hosts entries must use valid hostnames as keys
+          and IPv4 addresses as values; invalid hostnames:
+          {{ pihole_dns_invalid_hostnames | join(', ') or '<none>' }};
+          invalid addresses:
+          {{ pihole_dns_invalid_addresses | join(', ') or '<none>' }}.
+      vars:
+        pihole_dns_hosts_mapping: "{{ pihole_dns_hosts | default({}, true) }}"
+        pihole_dns_invalid_hostnames: >-
+          {{
+            pihole_dns_hosts_mapping.keys()
+            | map('string')
+            | map('trim')
+            | reject('match', pihole_dns_hostname_regex)
+            | list
+          }}
+        pihole_dns_invalid_addresses: >-
+          {{
+            pihole_dns_hosts_mapping.values()
+            | map('string')
+            | map('trim')
+            | reject('match', '^' ~ pihole_ipv4_address_regex ~ '\Z')
+            | list
+          }}
 
     - name: Validate the Pi-hole web bind address
       ansible.builtin.assert:

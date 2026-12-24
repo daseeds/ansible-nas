@@ -12,6 +12,9 @@ pihole_dns_listening_mode: "BIND"
 pihole_dns_port: "53"
 pihole_dns_upstreams:
   - "192.168.1.1"
+# Optional mapping of local hostnames to IPv4 addresses (rendered as
+# FTLCONF_dns_hosts entries in "IP HOSTNAME" form).
+pihole_dns_hosts: {}
 # Optional IPv4 address to bind the web UI to; empty leaves the default bind.
 pihole_web_bind_address: ""
 pihole_web_port: "8098"

@@ -1,0 +1,22 @@
+---
+- name: Reject invalid Pi-hole local DNS records
+  block:
+    - name: Run Pi-hole validation with invalid local DNS records
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../../../roles/pihole"
+        tasks_from: validate.yml
+      vars:
+        pihole_dns_hosts: "{{ invalid_pihole_dns_hosts_case.value }}"
+
+    - name: Fail when invalid Pi-hole local DNS records are accepted
+      ansible.builtin.fail:
+        msg: >-
+          Pi-hole accepted invalid local DNS records:
+          {{ invalid_pihole_dns_hosts_case.name }}
+
+  rescue:
+    - name: Confirm validation rejected the invalid local DNS records
+      ansible.builtin.assert:
+        that:
+          - "'pihole_dns_hosts' in ansible_failed_result.msg"
+          - invalid_pihole_dns_hosts_case.error in ansible_failed_result.msg

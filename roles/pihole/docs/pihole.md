@@ -108,6 +108,28 @@ Updating the vault is a manual operator step.
 - The host's `systemd-resolved` stub resolver on `127.0.0.53` and the host's
   resolver configuration are left unchanged.
 
+## Local DNS records
+
+Set `pihole_dns_hosts` to a mapping of local hostnames to IPv4 addresses when
+LAN clients should resolve names through Pi-hole without per-client hosts
+files or router local DNS records. For example:
+
+```yaml
+pihole_dns_hosts:
+  portainer.lan: "192.0.2.10"
+  athena: "192.0.2.10"
+```
+
+The role validates that `pihole_dns_hosts` is a mapping with valid hostname
+keys and IPv4 address values before starting the container, then renders
+`FTLCONF_dns_hosts` as semicolon-delimited Pi-hole HOSTS-form entries
+(`IPv4 HOSTNAME`) sorted by hostname. When `pihole_dns_hosts` is empty (the
+default), `FTLCONF_dns_hosts` is omitted and Pi-hole keeps its default empty
+custom DNS host list. The records resolve for LAN clients that query Pi-hole;
+removing any duplicate local records from the router remains a manual
+operator step after clients switch to Pi-hole for DNS. See your deployment
+inventory for its configured local names.
+
 ## DHCPv4 and static reservations
 
 DHCPv4 is disabled by default (`pihole_dhcp_enabled: false`). Stage the LAN
@@ -206,6 +228,7 @@ activation.
    - Pi-hole resolves DNS queries on the configured LAN interface when a
      client queries the NAS LAN IP, and those queries appear in the Pi-hole
      query log.
+   - Local names configured in `pihole_dns_hosts` resolve through Pi-hole.
    - The NAS host's own resolver still works and no LAN client has lost its
      lease; `FTLCONF_dhcp_active` remains `false`.
 
@@ -245,6 +268,9 @@ After redeploying with `pihole_dhcp_enabled: true`, verify on the live LAN:
   with the NAS LAN IP as its DNS server.
 - [ ] Devices whose static reservations are configured in the deployment
   inventory retain their configured addresses.
+- [ ] Local names configured in `pihole_dns_hosts` resolve to the NAS LAN
+  address; duplicate local DNS records on the router are removed manually
+  once clients use Pi-hole for DNS.
 - [ ] DNS queries from LAN clients are logged in Pi-hole and a known blocked
   domain is blocked.
 - [ ] No client uses the provider IPv6 DNS resolver after IPv6 is disabled on
@@ -284,6 +310,8 @@ The main role variables are:
 - `pihole_dns_port` (default `53`): Pi-hole DNS port; override with a
   test-safe port in Molecule or CI.
 - `pihole_dns_upstreams` (default `["192.168.1.1"]`): upstream DNS servers.
+- `pihole_dns_hosts` (default `{}`): mapping of local hostnames to IPv4
+  addresses rendered as `FTLCONF_dns_hosts` entries.
 - `pihole_web_bind_address` (default `""`): optional IPv4 address to bind the
   web UI to, typically the NAS LAN IP; `FTLCONF_webserver_port` renders as
   `<bind>:<pihole_web_port>` when set.

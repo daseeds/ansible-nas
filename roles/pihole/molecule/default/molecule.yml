@@ -6,6 +6,10 @@ provisioner:
         pihole_enabled: true
         pihole_interface: lo
         pihole_dns_port: "5353"
+        pihole_dns_hosts:
+          portainer.lan: "192.0.2.99"
+          qbittorrent: "192.0.2.99"
+          athena: "192.0.2.99"
         pihole_web_bind_address: "127.0.0.1"
         pihole_web_port: "18098"
         pihole_dhcp_enabled: false
