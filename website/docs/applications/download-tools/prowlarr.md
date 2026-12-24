@@ -35,8 +35,18 @@ prowlarr_vpn_lan_subnets:
 
 Replace the example address and subnet with the actual LAN values. Keep the
 exception as narrow as practical; it permits direct connections from Prowlarr
-to that local subnet. Configure Sonarr and Radarr with LAN-reachable addresses.
-The role does not assume a LAN subnet and fails validation if none is supplied.
+to that local subnet. Configure Sonarr, Radarr, and FlareSolverr with LAN IP
+addresses (for example `http://<NAS-LAN-IP>:7878`) rather than `.lan` hostnames;
+Prowlarr's DNS goes through the VPN gateway and does not resolve local LAN
+names. The role does not assume a LAN subnet and fails validation if none is
+supplied.
+
+Because Prowlarr shares the gateway's network namespace, the gateway container
+owns Prowlarr's published UI port; Portainer therefore shows the port on the
+gateway container rather than on Prowlarr. Set `prowlarr_vpn_ui_bind_address` to
+the NAS LAN IP for direct LAN UI access, or leave it at `127.0.0.1` and use an
+SSH tunnel. Inbound LAN UI traffic arrives directly on the NAS address; only
+Prowlarr's outbound traffic is routed through Proton.
 
 Store the WireGuard values from a Proton-generated WireGuard configuration in
 an Ansible Vault-encrypted group-vars file. Do not put these values in ordinary

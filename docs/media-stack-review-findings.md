@@ -137,6 +137,25 @@ store only the IPv4 `x.x.x.x/32` value in
 `vault_prowlarr_vpn_wireguard_addresses`. The role rejects IPv6 addresses and
 uses an IPv4-only default for `prowlarr_vpn_wireguard_allowed_ips`; otherwise
 Gluetun logs `interface address is IPv6 but IPv6 is not supported` and exits.
+Use LAN IP addresses rather than `.lan` hostnames in Prowlarr's Sonarr, Radarr,
+and FlareSolverr settings because its DNS resolves through the VPN gateway.
+
+Prowlarr shares the gateway network namespace, so the gateway container owns its
+published UI port and Portainer shows no port mapping directly on Prowlarr. The
+inventory now binds that published port to the NAS LAN address for direct LAN
+access; outbound Prowlarr traffic still uses the VPN. Setting the bind back to
+`127.0.0.1` restricts the UI to the NAS host and requires an SSH tunnel.
+
+Jellyfin was downgraded from the newer `latest` image to `10.11.10`, whose
+schema differs from the database created by the newer 12.4 release. The
+inventory and role now pin `12.4ubu2604-ls64`, matching the existing database
+and avoiding the `Permission_Permissions_Guid` query error.
+
+The media share directories are owned by `ansible-nas:ansible-nas`
+(`999:1001`) with group write access. The Daseeds inventory keeps container UID
+`1000` but sets `media_stack_group_id: "1001"` so Radarr, Sonarr, and qBittorrent
+can write the existing media directories without recursively changing media
+ownership.
 
 ### Redeploy findings
 

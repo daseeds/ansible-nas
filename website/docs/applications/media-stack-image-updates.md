@@ -4,13 +4,13 @@ title: Media stack image updates
 
 The Jellyfin, Sonarr, Prowlarr, and Radarr roles use explicit image tags. The
 `daseeds` inventory sets each `*_image_version` under
-`inventories/daseeds/group_vars/nas.yml`; operators can override these values
+`inventories/daseeds/group_vars/nas/nas.yml`; operators can override these values
 in their own inventory. Role defaults also use explicit tags when an inventory
 does not provide an override.
 
 | Application | Image | Selected tag |
 | --- | --- | --- |
-| Jellyfin | `linuxserver/jellyfin` | `10.11.10` |
+| Jellyfin | `linuxserver/jellyfin` | `12.4ubu2604-ls64` |
 | Sonarr | `linuxserver/sonarr` | `4.0.20.3014-ls10` |
 | Prowlarr | `ghcr.io/linuxserver/prowlarr` | `3.1.0` |
 | Radarr | `linuxserver/radarr` | `6.4.4.10685-ls327` |
