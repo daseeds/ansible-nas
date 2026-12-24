@@ -12,13 +12,14 @@ does not provide an override.
 | --- | --- | --- |
 | Jellyfin | `linuxserver/jellyfin` | `12.4ubu2604-ls64` |
 | Sonarr | `linuxserver/sonarr` | `4.0.20.3014-ls10` |
-| Prowlarr | `ghcr.io/linuxserver/prowlarr` | `3.1.0` |
+| Prowlarr | `ghcr.io/linuxserver/prowlarr` | `3.2.1.5871-ls174` |
 | Radarr | `linuxserver/radarr` | `6.4.4.10685-ls327` |
 
 Prowlarr's LinuxServer image documents `latest` for stable releases, `develop`
 for its develop branch, and `nightly` for nightly builds. This deployment
-selects the versioned `3.1.0` release tag instead of assuming a moving channel
-tag. Check the [upstream Prowlarr image documentation][prowlarr-image-docs]
+selects the explicit `3.2.1.5871-ls174` build tag for Prowlarr 3.2.1.5871
+instead of assuming a moving channel tag. Check the
+[upstream Prowlarr image documentation][prowlarr-image-docs]
 and [available tags][prowlarr-image-tags] before changing it; use a tag that
 upstream actually publishes.
 

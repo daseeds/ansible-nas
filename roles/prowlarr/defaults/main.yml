@@ -22,7 +22,7 @@ prowlarr_vpn_network_ipam_config: []
 # docker
 prowlarr_container_name: "prowlarr"
 prowlarr_image_name: "ghcr.io/linuxserver/prowlarr"
-prowlarr_image_version: "3.1.0"
+prowlarr_image_version: "3.2.1.5871-ls174"
 prowlarr_vpn_gateway_container_name: "prowlarr-vpn"
 prowlarr_vpn_image_name: "qmcgaw/gluetun"
 prowlarr_vpn_image_version: "v3.40.0"
