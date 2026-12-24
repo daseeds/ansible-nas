@@ -1,0 +1,26 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Load role defaults for verification
+      ansible.builtin.include_vars:
+        file: ../../defaults/main.yml
+        name: cloudflare_tunnel_role_defaults
+
+    - name: Get Cloudflare Tunnel container info after disabling
+      community.docker.docker_container_info:
+        name: "{{ cloudflare_tunnel_role_defaults.cloudflare_tunnel_container_name }}"
+      register: stopped_info
+
+    - name: Try and stop and remove Cloudflare Tunnel
+      community.docker.docker_container:
+        name: "{{ cloudflare_tunnel_role_defaults.cloudflare_tunnel_container_name }}"
+        state: absent
+      register: result
+
+    - name: Check Cloudflare Tunnel is absent
+      ansible.builtin.assert:
+        that:
+          - not stopped_info.exists
+          - not result.changed

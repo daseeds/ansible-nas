@@ -95,6 +95,10 @@
       tags:
         - cloudflare_ddns
 
+    - role: cloudflare_tunnel
+      tags:
+        - cloudflare_tunnel
+
     - role: couchdb
       tags:
         - couchdb

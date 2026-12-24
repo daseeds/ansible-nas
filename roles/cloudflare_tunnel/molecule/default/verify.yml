@@ -1,0 +1,64 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Load role defaults for verification
+      ansible.builtin.include_vars:
+        file: ../../defaults/main.yml
+        name: cloudflare_tunnel_role_defaults
+
+    - name: Verify Cloudflare Tunnel is opt-in by default with pinned image defaults
+      ansible.builtin.assert:
+        that:
+          - cloudflare_tunnel_role_defaults.cloudflare_tunnel_enabled is false
+          - cloudflare_tunnel_role_defaults.cloudflare_tunnel_container_name == 'cloudflare-tunnel'
+          - cloudflare_tunnel_role_defaults.cloudflare_tunnel_image_name == 'cloudflare/cloudflared'
+          - cloudflare_tunnel_role_defaults.cloudflare_tunnel_image_version == '2026.12.2'
+          - cloudflare_tunnel_role_defaults.cloudflare_tunnel_memory == '256m'
+
+    - name: Test that missing and placeholder tokens are rejected
+      ansible.builtin.include_tasks: tasks/reject_invalid_token.yml
+      loop:
+        - ""
+        - "   "
+        - "replace-me"
+        - "placeholder"
+        - "<your-token-here>"
+      loop_control:
+        loop_var: invalid_cloudflare_tunnel_token
+
+    - name: Get Cloudflare Tunnel container info
+      community.docker.docker_container_info:
+        name: "{{ cloudflare_tunnel_role_defaults.cloudflare_tunnel_container_name }}"
+      register: tunnel_info
+
+    - name: Verify the Cloudflare Tunnel container is running with the managed configuration
+      ansible.builtin.assert:
+        that:
+          - tunnel_info.exists
+          - tunnel_info.container.State.Status == 'running'
+          - tunnel_info.container.State.Restarting == false
+          - tunnel_info.container.Config.Image == 'cloudflare/cloudflared:2026.12.2'
+          - tunnel_info.container.HostConfig.NetworkMode == 'bridge'
+          - tunnel_info.container.HostConfig.RestartPolicy.Name == 'unless-stopped'
+          - tunnel_info.container.HostConfig.Memory == 268435456
+          - (tunnel_info.container.HostConfig.PortBindings | default({}, true)) | length == 0
+          - (tunnel_info.container.NetworkSettings.Ports | default({}, true)) | length == 0
+          - (tunnel_info.container.Config.ExposedPorts | default({}, true)) | length == 0
+          - >-
+            (tunnel_info.container.Config.Labels | default({}, true) | dict2items |
+            selectattr('key', 'match', '^traefik\\.') | list | length) == 0
+          - tunnel_info.container.Config.Cmd == ['tunnel', 'run']
+          - >-
+            ('TUNNEL_TOKEN=' ~ vault_cloudflare_tunnel_token) in
+            tunnel_info.container.Config.Env
+          - >-
+            vault_cloudflare_tunnel_token not in
+            (tunnel_info.container.Args | default([]) | join(' '))
+          - >-
+            vault_cloudflare_tunnel_token not in
+            (tunnel_info.container.Config.Cmd | default([]) | join(' '))
+          - >-
+            '--token' not in
+            (tunnel_info.container.Args | default([]) | join(' '))
