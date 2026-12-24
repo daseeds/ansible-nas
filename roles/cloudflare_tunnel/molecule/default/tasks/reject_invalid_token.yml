@@ -1,13 +1,13 @@
 ---
 - name: Reject an invalid Cloudflare Tunnel token
   block:
-    - name: Run the Cloudflare Tunnel role with an invalid token
+    - name: Run the Cloudflare Tunnel role with invalid vault configuration
       ansible.builtin.include_role:
         name: "{{ playbook_dir }}/../../../../roles/cloudflare_tunnel"
       vars:
-        cloudflare_tunnel_token: "{{ invalid_cloudflare_tunnel_token }}"
+        vault_cloudflare_tunnel_token: "{{ invalid_vault_cloudflare_tunnel_token }}"
 
-    - name: Fail when an invalid Cloudflare Tunnel token is accepted
+    - name: Fail when invalid Cloudflare Tunnel vault configuration is accepted
       ansible.builtin.fail:
         msg: "Cloudflare Tunnel accepted an invalid token"
 
@@ -17,3 +17,4 @@
         that:
           - "'Cloudflare Tunnel requires a non-empty tunnel token' in ansible_failed_result.msg"
           - "'placeholder' in ansible_failed_result.msg"
+          - "'vault_cloudflare_tunnel_token' in ansible_failed_result.msg"
