@@ -10,6 +10,7 @@ does not provide an override.
 
 | Application | Image | Selected tag |
 | --- | --- | --- |
+| Bazarr | `linuxserver/bazarr` | `v1.6.3-ls378` |
 | Jellyfin | `linuxserver/jellyfin` | `12.4ubu2604-ls64` |
 | Sonarr | `linuxserver/sonarr` | `4.0.20.3014-ls10` |
 | Prowlarr | `ghcr.io/linuxserver/prowlarr` | `3.2.1.5871-ls174` |

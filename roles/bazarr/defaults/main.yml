@@ -8,15 +8,17 @@ bazarr_tv_directory: "{{ tv_root }}"
 bazarr_movies_directory: "{{ movies_root }}"
 
 # uid/gid
-bazarr_user_id: "0"
-bazarr_group_id: "0"
+bazarr_user_id: "{{ media_stack_user_id }}"
+bazarr_group_id: "{{ media_stack_group_id }}"
 
 # network
 bazarr_port: "6767"
 bazarr_hostname: "bazarr"
 
+# docker
+bazarr_container_name: "bazarr"
+bazarr_image_name: "linuxserver/bazarr"
+bazarr_image_version: "v1.6.3-ls378"
+
 # specs
 bazarr_memory: 1g
-
-# docker
-bazarr_container_name: bazarr

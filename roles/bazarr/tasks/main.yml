@@ -1,6 +1,16 @@
 ---
 - name: Start Bazarr
   block:
+    - name: Validate Bazarr's shared media data root
+      ansible.builtin.assert:
+        that:
+          - media_stack_data_root is match('^/')
+          - bazarr_movies_directory == media_stack_data_root ~ '/movies'
+          - bazarr_tv_directory == media_stack_data_root ~ '/tv'
+        fail_msg: >-
+          Bazarr's movie and TV directories must be beneath media_stack_data_root
+          at /movies and /tv because the shared host parent is mounted at /data.
+
     - name: Create Bazarr Directories
       ansible.builtin.file:
         path: "{{ item }}"
@@ -11,11 +21,10 @@
     - name: Bazarr
       community.docker.docker_container:
         name: "{{ bazarr_container_name }}"
-        image: linuxserver/bazarr
+        image: "{{ bazarr_image_name }}:{{ bazarr_image_version }}"
         pull: true
         volumes:
-          - "{{ bazarr_tv_directory }}:/tv:rw"
-          - "{{ bazarr_movies_directory }}:/movies:rw"
+          - "{{ media_stack_data_root }}:/data:rw"
           - "{{ bazarr_data_directory }}:/config:rw"
         ports:
           - "{{ bazarr_port }}:6767"

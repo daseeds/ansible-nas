@@ -232,6 +232,7 @@ radarr_enabled: true
 radarr_image_version: "7.1.2.11103-ls332"
 overseerr_enabled: false
 bazarr_enabled: true
+bazarr_image_version: "v1.6.3-ls378"
 homeassistant_enabled: true
 glances_enabled: true
 speedtest_enabled: true

@@ -6,13 +6,39 @@
     - ansible.builtin.include_vars:
         file: ../../defaults/main.yml
 
-    - name: Get container state
+    - name: Get Bazarr container state
       community.docker.docker_container_info:
         name: "{{ bazarr_container_name }}"
       register: result
 
-    - name: Check Bazarr is running
+    - name: Collect Bazarr's shared /data mount
+      ansible.builtin.set_fact:
+        bazarr_data_mounts: >-
+          {{ result.container.Mounts
+          | selectattr('Destination', 'equalto', '/data') | list }}
+
+    - name: Check Bazarr is running with shared media-stack paths and identity
       ansible.builtin.assert:
         that:
           - result.container['State']['Status'] == "running"
           - result.container['State']['Restarting'] == false
+          - result.container['Config']['Image'] == bazarr_expected_image
+          - bazarr_image_version not in ["latest", "nightly", "develop"]
+          - bazarr_data_mounts | length == 1
+          - >-
+            bazarr_data_mounts | map(attribute='Source') | first
+            == media_stack_data_root
+          - >-
+            result.container.Mounts
+            | selectattr('Destination', 'match', '^/data/')
+            | list | length == 0
+          - bazarr_movies_directory == media_stack_data_root ~ '/movies'
+          - bazarr_tv_directory == media_stack_data_root ~ '/tv'
+          - media_stack_user_id | int > 0
+          - media_stack_group_id | int > 0
+          - >-
+            'PUID=' ~ (media_stack_user_id | string)
+            in result.container.Config.Env
+          - >-
+            'PGID=' ~ (media_stack_group_id | string)
+            in result.container.Config.Env

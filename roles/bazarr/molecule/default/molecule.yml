@@ -4,3 +4,6 @@ provisioner:
     group_vars:
       all:
         bazarr_enabled: true
+        bazarr_image_name: linuxserver/bazarr
+        bazarr_image_version: "v1.6.3-ls378"
+        bazarr_expected_image: "linuxserver/bazarr:v1.6.3-ls378"
