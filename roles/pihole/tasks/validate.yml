@@ -1,0 +1,121 @@
+---
+- name: Validate the Pi-hole web administration password
+  ansible.builtin.assert:
+    that:
+      - pihole_web_password is not none
+      - pihole_web_password | string | trim | length > 0
+      - >-
+        (pihole_web_password | string | trim) is not match(
+        '(?i)^(?:changeme|change[-_ ]?me|placeholder|replace[-_ ]?me|'
+        ~ 'replace[-_ ]?with.*|your[-_ ]?(?:pi[-_ ]?hole[-_ ]?)?'
+        ~ '(?:web[-_ ]?)?(?:admin[-_ ]?)?password.*|'
+        ~ 'password|<.*>|example|none|null)$')
+    fail_msg: >-
+      Pi-hole requires a non-empty web administration password, and
+      placeholder values are not accepted. Store the Pi-hole admin
+      password as vault_pihole_web_password in Ansible Vault.
+
+- name: Validate the Pi-hole LAN interface
+  ansible.builtin.assert:
+    that:
+      - pihole_interface is not none
+      - pihole_interface | string | trim | length > 0
+    fail_msg: >-
+      Pi-hole requires a LAN interface name in pihole_interface so DNS and
+      DHCP bind to the LAN rather than the loopback resolver.
+
+- name: Validate that Pi-hole DHCPv6 and IPv6 router advertisements stay disabled
+  ansible.builtin.assert:
+    that:
+      - not (pihole_dhcp_ipv6 | bool)
+    fail_msg: >-
+      Pi-hole DHCPv6 and IPv6 router advertisements/RDNSS must remain
+      disabled; keep pihole_dhcp_ipv6 set to false.
+
+- name: Validate the Pi-hole DHCPv4 configuration
+  when: pihole_dhcp_enabled | bool
+  vars:
+    pihole_dhcp_ipv4_pattern: >-
+      ^(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$
+    pihole_dhcp_host_pattern: >-
+      ^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2},(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$
+    pihole_dhcp_netmask_value: "{{ pihole_dhcp_netmask | default('', true) | string | trim }}"
+    pihole_dhcp_netmask_octets: "{{ pihole_dhcp_netmask_value.split('.') | map('int') | list }}"
+    pihole_dhcp_valid_netmask_octets: [255, 254, 252, 248, 240, 224, 192, 128, 0]
+  block:
+    - name: Validate required Pi-hole DHCPv4 IPv4 addresses
+      ansible.builtin.assert:
+        that:
+          - pihole_dhcp_start_value | length > 0
+          - pihole_dhcp_start_value is match(pihole_dhcp_ipv4_pattern)
+          - pihole_dhcp_end_value | length > 0
+          - pihole_dhcp_end_value is match(pihole_dhcp_ipv4_pattern)
+          - pihole_dhcp_router_value | length > 0
+          - pihole_dhcp_router_value is match(pihole_dhcp_ipv4_pattern)
+        fail_msg: >-
+          Pi-hole DHCPv4 requires pihole_dhcp_start, pihole_dhcp_end, and
+          pihole_dhcp_router to be non-empty valid IPv4 addresses; got
+          pihole_dhcp_start='{{ pihole_dhcp_start_value }}',
+          pihole_dhcp_end='{{ pihole_dhcp_end_value }}', and
+          pihole_dhcp_router='{{ pihole_dhcp_router_value }}'.
+      vars:
+        pihole_dhcp_start_value: "{{ pihole_dhcp_start | default('', true) | string | trim }}"
+        pihole_dhcp_end_value: "{{ pihole_dhcp_end | default('', true) | string | trim }}"
+        pihole_dhcp_router_value: "{{ pihole_dhcp_router | default('', true) | string | trim }}"
+
+    - name: Validate the Pi-hole DHCPv4 netmask
+      ansible.builtin.assert:
+        that:
+          - pihole_dhcp_netmask_value | length > 0
+          - pihole_dhcp_netmask_value is match(pihole_dhcp_ipv4_pattern)
+          - pihole_dhcp_netmask_octets | length == 4
+          - pihole_dhcp_netmask_octets == (pihole_dhcp_netmask_octets | sort(reverse=true))
+          - >-
+            (pihole_dhcp_netmask_octets |
+            reject('in', pihole_dhcp_valid_netmask_octets) | list | length) == 0
+        fail_msg: >-
+          Pi-hole DHCPv4 requires pihole_dhcp_netmask to be a non-empty valid
+          IPv4 netmask, for example 255.255.255.0.
+
+    - name: Validate the Pi-hole DHCPv4 lease time
+      ansible.builtin.assert:
+        that:
+          - pihole_dhcp_lease_time is not none
+          - pihole_dhcp_lease_time | string | trim | length > 0
+          - >-
+            (pihole_dhcp_lease_time | string | trim) is match(
+            '(?i)^(?:infinite|[0-9]+[smhdw]?)$')
+        fail_msg: >-
+          Pi-hole DHCPv4 requires pihole_dhcp_lease_time to be a non-empty
+          valid lease time such as 24h, 12h, 3600, or infinite.
+
+    - name: Validate the Pi-hole DHCPv4 static reservation list
+      ansible.builtin.assert:
+        that:
+          - pihole_dhcp_hosts is defined
+          - pihole_dhcp_hosts is not none
+          - pihole_dhcp_hosts is not string
+          - pihole_dhcp_hosts is not mapping
+          - pihole_dhcp_hosts is sequence
+        fail_msg: >-
+          Pi-hole DHCPv4 requires pihole_dhcp_hosts to be a list of MAC,IPv4
+          static reservation entries (the list may be empty).
+
+    - name: Validate each Pi-hole DHCPv4 static reservation
+      ansible.builtin.assert:
+        that:
+          - pihole_dhcp_invalid_hosts | length == 0
+        fail_msg: >-
+          Pi-hole DHCPv4 static reservations in pihole_dhcp_hosts must use the
+          MAC,IPv4 form without a hostname, for example
+          aa:bb:cc:dd:ee:ff,192.168.1.50; invalid entries:
+          {{ pihole_dhcp_invalid_hosts | join(', ') or '<empty>' }}.
+      vars:
+        pihole_dhcp_invalid_hosts: >-
+          {{
+            pihole_dhcp_hosts
+            | map('string')
+            | map('trim')
+            | reject('match', pihole_dhcp_host_pattern)
+            | list
+          }}

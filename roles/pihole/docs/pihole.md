@@ -129,8 +129,31 @@ Each `pihole_dhcp_hosts` entry uses dnsmasq's MAC/IP-only form without
 hostnames. Several reservations lie inside the dynamic pool range; dnsmasq
 reserves those addresses and does not assign them to other clients. The
 `192.168.1.99` reservation keeps the NAS host `athena` at its current address.
-The role keeps Pi-hole's default blocklists and does not migrate the existing
-Prowlarr local hostname mappings.
+Static reservations inside the dynamic pool range, including the `192.168.1.20`
+reservation, are accepted. The role keeps Pi-hole's default blocklists and does
+not migrate the existing Prowlarr local hostname mappings.
+
+### DHCPv4 validation
+
+When `pihole_dhcp_enabled: true`, the role validates the DHCPv4 configuration
+before creating or starting the container:
+
+- `pihole_dhcp_start`, `pihole_dhcp_end`, and `pihole_dhcp_router` must be
+  non-empty valid IPv4 addresses.
+- `pihole_dhcp_netmask` must be a non-empty valid contiguous IPv4 netmask, for
+  example `255.255.255.0`.
+- `pihole_dhcp_lease_time` must be non-empty and use a lease format such as
+  `24h`, `12h`, `3600`, or `infinite`.
+- `pihole_dhcp_hosts` must be a list whose entries each use the `MAC,IPv4`
+  form with a colon-separated six-byte MAC address and no hostname.
+
+Invalid or incomplete DHCPv4 settings fail the Ansible run with a clear error
+naming the affected variable before the container starts. Validation is skipped
+while `pihole_dhcp_enabled: false`, so staged values are not required to be
+complete and cannot serve DHCP. The role renders `FTLCONF_dhcp_ipv6=false`
+explicitly so Pi-hole DHCPv6, IPv6 router advertisements, and RDNSS remain
+disabled even when DHCPv4 is enabled. Setting `pihole_dhcp_ipv6` to a truthy
+value is rejected during validation.
 
 ## Manual SFR NB6VAC cutover
 
@@ -195,11 +218,13 @@ The main role variables are:
 - `pihole_web_port` (default `8098`): LAN-only web administration port.
 - `pihole_web_password` (default `vault_pihole_web_password`): required Vault
   password.
-- `pihole_dhcp_enabled` (default `false`), `pihole_dhcp_start`,
-  `pihole_dhcp_end`, `pihole_dhcp_router`, `pihole_dhcp_netmask`,
-  `pihole_dhcp_lease_time`, and `pihole_dhcp_hosts`: staged DHCPv4 settings.
+- `pihole_dhcp_enabled` (default `false`): opt in to serving DHCPv4.
+- `pihole_dhcp_start`, `pihole_dhcp_end`, `pihole_dhcp_router`, and
+  `pihole_dhcp_netmask` (default `""`): DHCPv4 pool bounds, router, and netmask.
+- `pihole_dhcp_lease_time` (default `"24h"`): DHCPv4 lease time.
+- `pihole_dhcp_hosts` (default `[]`): list of `MAC,IPv4` static reservations.
 - `pihole_dhcp_ipv6` (default `false`): keep DHCPv6 and IPv6 router
-  advertisements/RDNSS disabled.
+  advertisements/RDNSS disabled; a truthy value is rejected.
 - `pihole_ntp_ipv4_active`, `pihole_ntp_ipv6_active`, and
   `pihole_ntp_sync_active` (default `false`): keep Pi-hole's built-in NTP
   behavior disabled.

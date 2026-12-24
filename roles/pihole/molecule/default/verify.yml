@@ -22,6 +22,12 @@
           - pihole_role_defaults.pihole_dns_upstreams == ['192.168.1.1']
           - pihole_role_defaults.pihole_web_port == '8098'
           - pihole_role_defaults.pihole_dhcp_enabled is false
+          - pihole_role_defaults.pihole_dhcp_start == ''
+          - pihole_role_defaults.pihole_dhcp_end == ''
+          - pihole_role_defaults.pihole_dhcp_router == ''
+          - pihole_role_defaults.pihole_dhcp_netmask == ''
+          - pihole_role_defaults.pihole_dhcp_lease_time == '24h'
+          - pihole_role_defaults.pihole_dhcp_hosts == []
           - pihole_role_defaults.pihole_dhcp_ipv6 is false
           - pihole_role_defaults.pihole_ntp_ipv4_active is false
           - pihole_role_defaults.pihole_ntp_ipv6_active is false
@@ -50,6 +56,82 @@
         - "null"
       loop_control:
         loop_var: invalid_vault_pihole_web_password
+
+    - name: Test that invalid or incomplete DHCPv4 configuration is rejected
+      ansible.builtin.include_tasks: tasks/reject_invalid_dhcp.yml
+      loop:
+        - name: empty start address
+          pihole_dhcp_start: ""
+          error: pihole_dhcp_start
+        - name: null start address
+          pihole_dhcp_start: null
+          error: pihole_dhcp_start
+        - name: malformed start address
+          pihole_dhcp_start: "192.0.2"
+          error: pihole_dhcp_start
+        - name: out-of-range end address
+          pihole_dhcp_end: "192.0.2.999"
+          error: pihole_dhcp_end
+        - name: empty router address
+          pihole_dhcp_router: ""
+          error: pihole_dhcp_router
+        - name: non-IPv4 router address
+          pihole_dhcp_router: "router.lan"
+          error: pihole_dhcp_router
+        - name: empty netmask
+          pihole_dhcp_netmask: ""
+          error: pihole_dhcp_netmask
+        - name: incomplete netmask
+          pihole_dhcp_netmask: "255.255.0"
+          error: pihole_dhcp_netmask
+        - name: non-contiguous netmask
+          pihole_dhcp_netmask: "255.0.255.0"
+          error: pihole_dhcp_netmask
+        - name: empty lease time
+          pihole_dhcp_lease_time: ""
+          error: pihole_dhcp_lease_time
+        - name: invalid lease time
+          pihole_dhcp_lease_time: "forever"
+          error: pihole_dhcp_lease_time
+        - name: DHCPv6 and IPv6 router advertisements enabled
+          pihole_dhcp_ipv6: true
+          error_prefix: "Pi-hole DHCPv6"
+          error: pihole_dhcp_ipv6
+        - name: non-list reservation value
+          pihole_dhcp_hosts: "02:00:00:00:00:01,192.0.2.20"
+          error: pihole_dhcp_hosts
+        - name: reservation without IPv4 address
+          pihole_dhcp_hosts: ["02:00:00:00:00:01"]
+          error: "MAC,IPv4 form"
+        - name: reservation with invalid MAC address
+          pihole_dhcp_hosts: ["02:00:00:00:00:01:02,192.0.2.20"]
+          error: "MAC,IPv4 form"
+        - name: reservation with invalid IPv4 address
+          pihole_dhcp_hosts: ["02:00:00:00:00:01,192.0.2.999"]
+          error: "MAC,IPv4 form"
+        - name: reservation with a hostname
+          pihole_dhcp_hosts: ["02:00:00:00:00:01,192.0.2.20,client"]
+          error: "MAC,IPv4 form"
+        - name: empty reservation entry
+          pihole_dhcp_hosts: [""]
+          error: "MAC,IPv4 form"
+      loop_control:
+        loop_var: invalid_pihole_dhcp_case
+
+    - name: Accept valid DHCPv4 configuration with an in-pool MAC/IP reservation
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../../../roles/pihole"
+        tasks_from: validate.yml
+      vars:
+        pihole_dhcp_enabled: true
+        pihole_dhcp_start: "192.0.2.20"
+        pihole_dhcp_end: "192.0.2.100"
+        pihole_dhcp_router: "192.0.2.1"
+        pihole_dhcp_netmask: "255.255.255.0"
+        pihole_dhcp_lease_time: "12h"
+        pihole_dhcp_hosts:
+          - "02:00:00:00:00:01,192.0.2.20"
+          - "02:00:00:00:00:02,192.0.2.50"
 
     - name: Get Pi-hole container info
       community.docker.docker_container_info:
@@ -111,8 +193,9 @@
           - "'FTLCONF_dhcp_netmask=255.255.255.0' in pihole_info.container.Config.Env"
           - "'FTLCONF_dhcp_leaseTime=24h' in pihole_info.container.Config.Env"
           - >-
-            'FTLCONF_dhcp_hosts=02:00:00:00:00:01,192.0.2.20' in
-            pihole_info.container.Config.Env
+            (pihole_info.container.Config.Env |
+            select('equalto', 'FTLCONF_dhcp_hosts=02:00:00:00:00:01,192.0.2.20;02:00:00:00:00:02,192.0.2.50;02:00:00:00:00:03,192.0.2.150') |
+            list | length) == 1
           - "'FTLCONF_ntp_ipv4_active=false' in pihole_info.container.Config.Env"
           - "'FTLCONF_ntp_ipv6_active=false' in pihole_info.container.Config.Env"
           - "'FTLCONF_ntp_sync_active=false' in pihole_info.container.Config.Env"

@@ -15,5 +15,7 @@ provisioner:
         pihole_dhcp_lease_time: "24h"
         pihole_dhcp_hosts:
           - "02:00:00:00:00:01,192.0.2.20"
+          - "02:00:00:00:00:02,192.0.2.50"
+          - "02:00:00:00:00:03,192.0.2.150"
         vault_pihole_web_password: "molecule-test-password-9f3a"
         pihole_expected_image: "pihole/pihole:2026.12.0"
