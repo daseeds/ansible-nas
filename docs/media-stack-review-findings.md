@@ -1,0 +1,142 @@
+# Media stack deployment and validation findings
+
+Findings from deploying and validating the media stack changes on the `own-server`
+checkout through commit `839bcbd0`.
+
+## Podman deployment
+
+Use `nas-reorder.yml`, not `nas.yml`. The media-stack roles are selected with:
+
+```sh
+--tags jellyfin,prowlarr,radarr,sonarr,qbittorrent
+```
+
+Build and run the Ansible image from the repository root:
+
+```sh
+test -S "${SSH_AUTH_SOCK:?Load your SSH key into ssh-agent first}"
+
+podman build -f .devcontainer/Containerfile -t ansible-nas-deployer:local .
+
+podman run --rm -it \
+  --userns=keep-id --user "$(id -u):$(id -g)" \
+  --security-opt label=disable \
+  -v "$PWD:/workspace" \
+  -v "$HOME/.ssh:/workspace/.ssh:ro" \
+  -v "$SSH_AUTH_SOCK:/run/ssh-agent.sock" \
+  -e SSH_AUTH_SOCK=/run/ssh-agent.sock \
+  -e ANSIBLE_SSH_ARGS="-o IdentityAgent=/run/ssh-agent.sock" \
+  -e HOME=/tmp -w /workspace \
+  ansible-nas-deployer:local \
+  bash -lc 'ansible-galaxy role install -r requirements.yml &&
+            ansible-galaxy collection install -r requirements.yml &&
+            ansible-playbook -i inventories/<inventory>/inventory nas-reorder.yml \
+              --tags jellyfin,prowlarr,radarr,sonarr,qbittorrent \
+              -b -K --ask-vault-pass'
+```
+
+### SSH config in the container
+
+The container keeps `--workdir /workspace` as the passwd home directory for the
+container user. OpenSSH therefore reads `~/.ssh` from `/workspace/.ssh`, not from
+`HOME=/tmp`. Mounting the host SSH directory at `/tmp/.ssh` does not load host
+aliases and causes errors such as `Could not resolve hostname <alias>`.
+
+Mount `$HOME/.ssh` at `/workspace/.ssh:ro` instead. Verify alias resolution inside
+the container with `ssh -G <alias>` before running the playbook.
+
+The host SSH configuration uses an alias and agent-based authentication in this
+environment. Mounting the agent socket and passing
+`-o IdentityAgent=/run/ssh-agent.sock` lets Ansible use that configuration
+without copying private keys into the image.
+
+### Vault handling
+
+The deployment inventory's WireGuard values are stored in
+`inventories/daseeds/group_vars/nas/vault.yml`. The file is encrypted with
+`ansible-vault`, has restricted permissions, and is ignored by
+`.gitignore`. Pass `--ask-vault-pass` when running the playbook; do not commit
+plaintext values or place real credentials in examples.
+
+## Application behavior
+
+### qBittorrent save path
+
+The qBittorrent role now manages `Session\DefaultSavePath` in
+`qBittorrent.conf` and sets it to `/data/downloads`. If the value differs, the
+role checks for an existing container, stops it if it is running, updates the
+configuration, and starts the container again.
+
+The previous NAS configuration was observed with `Session\DefaultSavePath=/data`.
+The role explicitly does not move existing media, rewrite existing torrent
+paths, or recursively change ownership of existing files. Those remain operator
+review items.
+
+### Shared media layout
+
+qBittorrent, Sonarr, and Radarr bind-mount the same host
+`media_stack_data_root` at `/data`. By default this is the existing share root,
+making downloads, movies, and TV visible under `/data/downloads`,
+`/data/movies`, and `/data/tv` without separate filesystems for imports. The
+roles validate that the configured directories are beneath the common root.
+
+The media roles use configurable non-root identities (default `1000:1000`).
+Jellyfin's media libraries are read-only by default. Preflight host ownership
+and ACLs before applying new identities; no automatic recursive `chown` is
+performed.
+
+### Prowlarr Proton VPN
+
+The Prowlarr-only WireGuard gateway is opt-in through `prowlarr_vpn_enabled`.
+When enabled, Prowlarr shares the gateway network namespace, publishes its UI
+through the gateway, blocks non-tunnel internet/DNS egress, and permits the
+configured LAN exceptions for API access.
+
+The safe UI default is `127.0.0.1`. With loopback binding, reach the UI through
+an SSH tunnel, for example:
+
+```sh
+ssh -N -L 19696:127.0.0.1:9696 <nas-host>
+```
+
+Then open `http://localhost:19696`. The gateway allows local Sonarr/Radarr
+connections through `prowlarr_vpn_lan_subnets`; qBittorrent and the NAS remain on
+their normal network. The live Proton egress, fail-closed, LAN API, and
+qBittorrent-route checks remain a manual operator acceptance step.
+
+### Media image versions
+
+Jellyfin, Sonarr, Prowlarr, and Radarr now use explicit, inventory-overridable
+image versions. Prowlarr uses a versioned upstream-supported tag rather than
+assuming a floating channel. Prowlarr's supported channel and deliberate update
+process are documented in `website/docs/applications/media-stack-image-updates.md`.
+
+## Validation environment findings
+
+- Ansible, Molecule, Docker, and Podman were not installed in the default
+  sandbox. Host Podman was reachable through the Flatpak host bridge.
+- Molecule in the validation image had an incompatible unpinned
+  `ansible-compat` version (`Runtime` lacked `exec`). A disposable workaround
+  used `ansible-compat==2.2.7`, `urllib3==1.26.20`, `requests==2.31.0`,
+  `docker==6.1.3`, and `websocket-client==1.8.0`.
+- Molecule's target preparation installed an unpinned Docker Python SDK that
+  failed against Podman's Docker-compatible API with `http+docker`. The shared
+  test preparation now pins `docker==6.1.3`, `requests==2.31.0`, and
+  `urllib3==1.26.20`.
+- The qBittorrent scenario's targeted converge, save-path assertions, peer-port
+  side effect/verification, and stopped verification passed using the host
+  Podman socket. The complete `molecule test` sequence still reports the media
+  application container tasks as changed on its second pass, so the full
+  idempotence gate is not green; the new save-path tasks themselves were
+  unchanged on the second pass.
+- The website build passed after using site-root links for shared media-stack
+  documentation. YAML parsing and `git diff --check` passed for the inspected
+  changes.
+
+## Remaining manual checks
+
+1. Run the Podman deployment command against the NAS with the Vault password.
+2. Confirm qBittorrent's saved path becomes `/data/downloads` and review any
+   existing torrent paths.
+3. Verify the documented Prowlarr Proton acceptance checks on the NAS, including
+   fail-closed behavior and normal qBittorrent routing.
