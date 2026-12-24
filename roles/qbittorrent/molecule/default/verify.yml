@@ -18,6 +18,20 @@
         name: "{{ qbittorrent_role_defaults.qbittorrent_container_name }}"
       register: qbittorrent_info
 
+    - name: Inspect the qBittorrent torrent backup directory
+      ansible.builtin.stat:
+        path: "{{ torrents_root }}"
+      register: qbittorrent_torrents_directory
+
+    - name: Verify the torrent backup directory is group-writable
+      ansible.builtin.assert:
+        that:
+          - qbittorrent_torrents_directory.stat.exists
+          - qbittorrent_torrents_directory.stat.isdir
+          - >-
+            qbittorrent_torrents_directory.stat.mode ==
+            qbittorrent_role_defaults.qbittorrent_torrents_directory_mode
+
     - name: Read qBittorrent's persisted configuration
       ansible.builtin.slurp:
         src: >-

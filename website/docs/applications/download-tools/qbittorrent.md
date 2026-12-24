@@ -30,9 +30,11 @@ prevent same-filesystem hardlinks and atomic moves.
 
 The role updates `Session\DefaultSavePath` in qBittorrent's config. If it needs
 to change, Ansible stops the container before editing and restarts it afterward.
-The role does not move existing downloads or rewrite paths for existing
-torrents; review those paths separately. The old layout mounted only downloads
-at `/data`; the new `/data` root exposes all three directories. See [media paths
+It also ensures `torrents_root`, mounted at `/torrents` for torrent-file
+backups, is group-writable (`0775` by default). The role does not move existing
+downloads or rewrite paths for existing torrents; review those paths separately.
+The old layout mounted only downloads at `/data`; the new `/data` root exposes
+all three directories. See [media paths
 and permissions](/docs/applications/download-tools/media-stack/#preflight-host-permissions)
 before enabling the role.
 

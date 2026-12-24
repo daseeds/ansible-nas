@@ -21,6 +21,12 @@
         - "{{ qbittorrent_download_directory }}"
         - "{{ qbittorrent_download_directory_active }}"
 
+    - name: Ensure qBittorrent torrent backup directory is group-writable
+      ansible.builtin.file:
+        path: "{{ torrents_root }}"
+        state: directory
+        mode: "{{ qbittorrent_torrents_directory_mode }}"
+
     - name: Check whether qBittorrent's default save path needs an update
       ansible.builtin.lineinfile:
         path: "{{ qbittorrent_config_directory }}/qBittorrent/qBittorrent.conf"

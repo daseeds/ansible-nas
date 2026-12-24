@@ -6,6 +6,7 @@ qbittorrent_available_externally: false
 qbittorrent_config_directory: "{{ docker_home }}/qbittorrent/config"
 qbittorrent_download_directory: "{{ downloads_root }}"
 qbittorrent_download_directory_active: "{{ downloads_root }}/.incomplete"
+qbittorrent_torrents_directory_mode: "0775"
 qbittorrent_default_save_path: "/data/downloads"
 
 # uid / gid
