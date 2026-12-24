@@ -120,6 +120,7 @@
         owner: root
         group: root
         mode: "0644"
+        unsafe_writes: true
       when: prowlarr_etc_hosts | length > 0
 
     - name: Create Prowlarr Docker Container

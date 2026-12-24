@@ -141,7 +141,9 @@ Use LAN IP addresses or `prowlarr_etc_hosts` mappings for Prowlarr's Sonarr,
 Radarr, Lidarr, and FlareSolverr settings because its DNS resolves through the
 VPN gateway. The role renders the mappings into a hosts file and mounts it at
 Prowlarr's `/etc/hosts`, avoiding Docker's `extra_hosts` restriction with
-container network mode.
+container network mode. The file is updated in place because an atomic rename
+would leave a running container bind-mounted to the old inode; if a mapping
+change is not picked up on an already-running container, restart Prowlarr.
 
 Prowlarr shares the gateway network namespace, so the gateway container owns its
 published UI port and Portainer shows no port mapping directly on Prowlarr. The
