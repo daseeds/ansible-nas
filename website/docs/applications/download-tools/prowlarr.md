@@ -40,10 +40,17 @@ The role does not assume a LAN subnet and fails validation if none is supplied.
 
 Store the WireGuard values from a Proton-generated WireGuard configuration in
 an Ansible Vault-encrypted group-vars file. Do not put these values in ordinary
-inventory or commit them:
+inventory or commit them.
+
+Ansible ignores `group_vars/<group>.yml` when a `group_vars/<group>/` directory
+with the same group name exists. If your inventory has
+`inventories/[my inventory]/group_vars/nas.yml`, move it into the directory
+before creating the Vault file so both files are loaded:
 
 ```sh
 mkdir -p inventories/[my inventory]/group_vars/nas
+git mv inventories/[my inventory]/group_vars/nas.yml \
+  inventories/[my inventory]/group_vars/nas/nas.yml
 ansible-vault create inventories/[my inventory]/group_vars/nas/vault.yml
 ```
 

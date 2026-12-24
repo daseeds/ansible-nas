@@ -58,6 +58,33 @@ The deployment inventory's WireGuard values are stored in
 `.gitignore`. Pass `--ask-vault-pass` when running the playbook; do not commit
 plaintext values or place real credentials in examples.
 
+Ansible loads `group_vars/<group>/` as a directory and ignores the sibling
+`group_vars/<group>.yml` file when both exist. Creating
+`group_vars/nas/vault.yml` while `group_vars/nas.yml` still existed caused the
+Daseeds settings in `nas.yml` to disappear from the deployment run. The roles
+then used their default `*_enabled: false` values, which ran the destructive
+`Stop ... state: absent` tasks and skipped the start/configure tasks. The
+Daseeds variables now live at
+`inventories/daseeds/group_vars/nas/nas.yml` alongside the ignored Vault file.
+
+### Stopped services after deployment
+
+When inventory variables are shadowed or missing, each media role falls back
+to its role default `*_enabled: false`:
+
+- `roles/jellyfin/tasks/main.yml`
+- `roles/prowlarr/tasks/main.yml`
+- `roles/radarr/tasks/main.yml`
+- `roles/sonarr/tasks/main.yml`
+- `roles/qbittorrent/tasks/main.yml`
+
+Each role's `Start` block is guarded by `*_enabled is true`, while its `Stop`
+block is guarded by `*_enabled is false` and uses `state: absent`. As a result,
+all five media containers were removed, no new images were pulled, and the
+media-stack features (shared `/data` mounts, qBittorrent save-path update,
+non-root IDs, Jellyfin read-only mounts, pinned images, and the Prowlarr VPN
+gateway) were never created.
+
 ## Application behavior
 
 ### qBittorrent save path

@@ -102,4 +102,5 @@ To update the environment, change the pinned Python tool versions or `markdownli
 
 - Keep deployment-specific values in the appropriate inventory; do not copy private inventory data into examples or documentation.
 - Use `nas-reorder.yml` for installation; do not use `nas.yml` as the install playbook.
+- Do not keep both `group_vars/<group>.yml` and a `group_vars/<group>/` directory for the same group. Ansible loads the directory and ignores the sibling file; move the existing file into the directory before adding group-specific files such as `vault.yml`.
 - Read [`GLOSSARY.md`](../../GLOSSARY.md) for the NAS host, TV endpoint, and Steam Remote Play client vocabulary.
