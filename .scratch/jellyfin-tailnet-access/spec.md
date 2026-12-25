@@ -1,6 +1,6 @@
 # Secure remote Jellyfin access through a private Tailscale tailnet
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
@@ -107,3 +107,11 @@ No enrollment credential is stored in the repository, Ansible Vault, inventory, 
 - Tagged-device key expiry is disabled by default in Tailscale; verify rather than assuming manual toggling is required. Auth keys expire after 1–90 days and are only needed to enroll a new node identity.
 - The tailnet ACL policy and Tailscale Serve configuration must be verified with the real tailnet during manual acceptance; Molecule cannot exercise external control-plane behavior.
 - The repository issue tracker stores implementation tasks as separate numbered files beneath `.scratch/jellyfin-tailnet-access/issues/` if implementation tickets are created later.
+
+## Completion
+
+Implemented on integration branch `jellyfin-tailnet-access` through commits `c2be9ddc`, `0eb42393`, `23389c2b`, `4f445950`, `6d7b4291`, `8c613f75`, `dd47f6eb`, `937fe951`, `21f9e1e5`, `6f6a8bc5`, `3706688b`, and `640dd9d1`.
+
+The opt-in `tailscale` role runs the pinned official `tailscale/tailscale` container in kernel/TUN mode with no published ports or Traefik labels, persists state under `{{ docker_home }}/tailscale/state`, stores no enrollment auth key, templates a tailnet-only HTTPS Serve configuration on 443 proxying Jellyfin, and removes the container while preserving state when disabled. Deployment-specific values live in `daseeds` inventory. The `jellyfin` role gained a validated configurable bind address, with `daseeds` binding Jellyfin only to `192.168.1.99:8096`. User-facing and role docs cover prerequisites, manual ACL policy, enrollment/restore, auth-key expiry semantics, pinned image updates, and manual acceptance checks. Cloudflare Tunnel remains unchanged with no Jellyfin route.
+
+Validation: Ansible syntax check, changed-file ansible-lint/yamllint/markdownlint, website build, and Jellyfin/Tailscale Molecule converge, verify, side_effect, and stopped-state verification passed. Full-repo lint findings remain in the documented pre-existing baseline. Molecule idempotence was omitted because every role's `pull: true` container pattern reports changed under the available Docker/Podman versions. Live tailnet enrollment and acceptance checks on `athena` remain operator steps.
