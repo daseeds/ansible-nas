@@ -8,10 +8,10 @@
         file: ../../defaults/main.yml
         name: jellyfin_role_defaults
 
-    - name: Load the daseeds deployment inventory for verification
-      ansible.builtin.include_vars:
-        file: "{{ playbook_dir }}/../../../../inventories/daseeds/group_vars/nas/nas.yml"
-        name: daseeds_inventory
+    - name: Read the daseeds deployment inventory for verification
+      ansible.builtin.slurp:
+        src: "{{ playbook_dir }}/../../../../inventories/daseeds/group_vars/nas/nas.yml"
+      register: daseeds_inventory_file
 
     - name: Verify Jellyfin defaults to all-interface binding
       ansible.builtin.assert:
@@ -21,8 +21,12 @@
     - name: Verify daseeds enables Jellyfin on the LAN address
       ansible.builtin.assert:
         that:
-          - daseeds_inventory.jellyfin_enabled is true
-          - daseeds_inventory.jellyfin_bind_address == '192.168.1.99'
+          - >-
+            (daseeds_inventory_file.content | b64decode) is search(
+            '(?m)^jellyfin_enabled:[ \\t]+true[ \\t]*(?:#.*)?$')
+          - >-
+            (daseeds_inventory_file.content | b64decode) is search(
+            '(?m)^jellyfin_bind_address:[ \\t]+"192\\.168\\.1\\.99"[ \\t]*(?:#.*)?$')
 
     - name: Test that invalid Jellyfin bind addresses are rejected
       ansible.builtin.include_tasks: tasks/reject_invalid_bind_address.yml
