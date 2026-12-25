@@ -208,19 +208,31 @@ The role templates `serve.json` into `tailscale_config_directory` (by default
 `{{ docker_home }}/tailscale/config/serve.json`) from `serve.json.j2` and
 mounts the configuration directory read-only at `/config`, with
 `TS_SERVE_CONFIG=/config/serve.json`. The rendered configuration uses the
-Tailscale Services configuration format (`version` `"0.0.1"`), maps
-`services["svc:nas-jellyfin"].endpoints["tcp:443"]` to
-`tailscale_jellyfin_upstream`, and contains no machine Serve `Web`/`TCP` or
-`AllowFunnel` configuration. With the placeholder defaults, the rendered
-configuration is:
+`ipn.ServeConfig` JSON shape that `TS_SERVE_CONFIG` parses directly: a top-level
+`Services` map where `Services["svc:nas-jellyfin"].TCP["443"].HTTPS` is `true`
+and `Services["svc:nas-jellyfin"].Web["nas-jellyfin.example.ts.net:443"].Handlers["/"].Proxy`
+points to `tailscale_jellyfin_upstream`. It has no node-scoped `TCP`, `Web`, or
+`AllowFunnel` entries; the CLI Services file shape
+(`version`/`services`/`endpoints`) is not parsed by `TS_SERVE_CONFIG`. With the
+placeholder defaults, the rendered configuration is:
 
 ```json
 {
-  "version": "0.0.1",
-  "services": {
+  "Services": {
     "svc:nas-jellyfin": {
-      "endpoints": {
-        "tcp:443": "http://192.0.2.10:8096"
+      "TCP": {
+        "443": {
+          "HTTPS": true
+        }
+      },
+      "Web": {
+        "nas-jellyfin.example.ts.net:443": {
+          "Handlers": {
+            "/": {
+              "Proxy": "http://192.0.2.10:8096"
+            }
+          }
+        }
       }
     }
   }

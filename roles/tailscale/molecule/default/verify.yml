@@ -188,17 +188,24 @@
     - name: Verify the rendered Tailscale Service configuration targets Jellyfin over HTTPS
       ansible.builtin.assert:
         that:
-          - tailscale_serve_config.version == '0.0.1'
-          - tailscale_serve_config.keys() | list == ['version', 'services']
+          - tailscale_serve_config.keys() | list == ['Services']
           - >-
-            tailscale_serve_config.services.keys() | list ==
+            tailscale_serve_config.Services.keys() | list ==
             ['svc:nas-jellyfin']
           - >-
-            tailscale_serve_config.services['svc:nas-jellyfin'].keys() | list ==
-            ['endpoints']
+            tailscale_serve_config.Services['svc:nas-jellyfin'].keys() | sort ==
+            ['TCP', 'Web']
           - >-
-            tailscale_serve_config.services['svc:nas-jellyfin'].endpoints ==
-            {'tcp:443': 'http://192.0.2.10:8096'}
+            tailscale_serve_config.Services['svc:nas-jellyfin'].TCP ==
+            {'443': {'HTTPS': true}}
+          - >-
+            tailscale_serve_config.Services['svc:nas-jellyfin'].Web.keys() | list ==
+            ['nas-jellyfin.example.ts.net:443']
+          - >-
+            tailscale_serve_config.Services['svc:nas-jellyfin'].Web[
+            'nas-jellyfin.example.ts.net:443'].Handlers['/'] ==
+            {'Proxy': 'http://192.0.2.10:8096'}
+          - "'version' not in tailscale_serve_config"
           - "'Web' not in tailscale_serve_config"
           - "'TCP' not in tailscale_serve_config"
           - "'AllowFunnel' not in tailscale_serve_config"
@@ -229,11 +236,15 @@
           ansible.builtin.assert:
             that:
               - >-
-                tailscale_custom_serve_config.services.keys() | list ==
+                tailscale_custom_serve_config.Services.keys() | list ==
                 ['svc:custom-jellyfin']
               - >-
-                tailscale_custom_serve_config.services['svc:custom-jellyfin'].endpoints ==
-                {'tcp:443': 'http://192.0.2.10:8096'}
+                tailscale_custom_serve_config.Services['svc:custom-jellyfin'].TCP ==
+                {'443': {'HTTPS': true}}
+              - >-
+                tailscale_custom_serve_config.Services['svc:custom-jellyfin'].Web[
+                'custom-jellyfin.example.ts.net:443'].Handlers['/'] ==
+                {'Proxy': 'http://192.0.2.10:8096'}
       always:
         - name: Remove the temporary overridden-Service container
           community.docker.docker_container:
