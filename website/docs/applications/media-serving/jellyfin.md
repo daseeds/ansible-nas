@@ -24,6 +24,26 @@ Jellyfin's media-library mounts are read-only by default. The media folders are 
 
 With read-only mounts Jellyfin cannot delete or write metadata into the media directories; store metadata in its config directory or explicitly enable writes only where needed.
 
+## LAN and tailnet access
+
+The `daseeds` deployment binds Jellyfin to the NAS LAN address, so local access remains:
+
+- **LAN:** `http://192.168.1.99:8096`
+- **Remote tailnet:** `https://athena.kooka-pleco.ts.net/`
+
+Remote access uses the private Tailscale tailnet `kooka-pleco.ts.net` through the opt-in [Tailscale](/docs/applications/system-tools/tailscale/) role, which `daseeds` enables. Tailscale Serve publishes Jellyfin only on `https://athena.kooka-pleco.ts.net/` over port 443 and proxies it to `http://192.168.1.99:8096`. Jellyfin publishes no public hostname, no router port forwarding is required, and Cloudflare Tunnel keeps its existing Glances and Immich routes with no Jellyfin route.
+
+Before enrolling `athena`, complete these operator prerequisites in the Tailscale admin console:
+
+- Enable **MagicDNS** and **HTTPS certificates** for the tailnet.
+- Create and own `tag:athena` for the NAS service host.
+- Apply a manual tailnet policy that grants authorized tailnet members only `tag:athena` on TCP 443, with default-deny for all other ports and destinations.
+- Enable multi-factor authentication (MFA) on the tailnet account.
+
+No enrollment auth key is stored in the repository, Ansible Vault, inventory, or container configuration. On first enrollment or after a fresh state directory, the operator supplies a tagged `tag:athena` auth key only for the documented one-time enrollment command. Auth keys expire after at most 90 days, but expiry only affects enrolling a new node identity: the authenticated `athena` node uses persisted state, and tagged nodes have node-key expiry disabled by default. Container restarts and redeploys preserve the node identity without an auth key; disabling the role stops and removes the container while preserving state. A lost state directory requires a new tagged auth key to restore the node.
+
+See the [Tailscale documentation](/docs/applications/system-tools/tailscale/) for the full admin-console prerequisites, ACL policy example, one-time enrollment and fresh-state restore commands, pinned image updates, disabling behavior, troubleshooting, and manual acceptance checks on `athena`. Jellyfin authentication remains in place behind the tailnet boundary, and direct access to Jellyfin's HTTP port over the tailnet is denied by the tailnet policy.
+
 ## Naming movies and TV shows
 
 jellyfin is very fussy about how movies and TV shows must be named to enable

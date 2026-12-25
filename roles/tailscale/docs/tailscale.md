@@ -8,11 +8,14 @@ tailnet `kooka-pleco.ts.net`. The container uses kernel/TUN networking for
 streaming throughput, persists its node identity under the NAS host's Docker
 data directory, and publishes no host ports or Traefik labels.
 
-Tailscale Serve publishes Jellyfin only on the node's tailnet HTTPS endpoint,
-`https://athena.kooka-pleco.ts.net/`, proxying to Jellyfin at
-`http://192.168.1.99:8096`. No public hostname, router port forwarding, or
-reverse proxy is exposed. No enrollment auth key is stored in the repository,
-Ansible Vault, inventory, or container configuration.
+Jellyfin remains available on the LAN at `http://192.168.1.99:8096`, while
+remote tailnet devices use `https://athena.kooka-pleco.ts.net/`. Tailscale
+Serve publishes Jellyfin only on that tailnet HTTPS endpoint, proxying to
+Jellyfin at `http://192.168.1.99:8096`. No public hostname, router port
+forwarding, or reverse proxy is exposed. No enrollment auth key is stored in
+the repository, Ansible Vault, inventory, or container configuration.
+Cloudflare Tunnel keeps its existing Glances and Immich routes unchanged; do
+not add a Jellyfin public hostname route to Cloudflare Tunnel.
 
 ## Usage
 
@@ -34,6 +37,7 @@ changes and stores no Tailscale API or OAuth credentials.
 - Enable **HTTPS certificates** so Tailscale Serve can serve a valid
   certificate for `athena.kooka-pleco.ts.net`.
 - Create and own the tag `tag:athena` for the NAS service host.
+- Enable multi-factor authentication (MFA) on the tailnet account.
 - Do not enable Tailscale Funnel, Tailscale SSH, subnet routes, or an exit node
   for this node. The container is configured to keep those features disabled
   and advertises no routes or exit node.
@@ -119,10 +123,24 @@ key expiry disabled by default; verify in the admin console that `athena` shows
 key expiry disabled. Container restarts and role re-runs keep the same node
 identity and do not need an auth key.
 
-If the state directory is lost or intentionally removed after the auth key has
-expired, generate a new auth key tagged `tag:athena` in the admin console and
-repeat the one-time enrollment command. If the state directory is intact,
-re-enabling the role reuses the existing node identity without re-enrollment.
+If the state directory is intact, re-enabling the role reuses the existing node
+identity without re-enrollment. If the state directory is lost or intentionally
+removed, even after the auth key has expired, restore the node identity with a
+new tagged auth key:
+
+### Fresh-state restore
+
+1. Set `tailscale_enabled: false` and redeploy with the canonical
+   `nas-reorder.yml` playbook so the `tailscale` container stops and is removed
+   while its state directory is preserved.
+2. On `athena`, remove the stale state directory `{{ docker_home }}/tailscale/state`.
+3. Set `tailscale_enabled: true` and redeploy with the canonical
+   `nas-reorder.yml` playbook so the role recreates the empty state and
+   configuration directories and starts a fresh container.
+4. Generate a new auth key tagged `tag:athena` in the admin console and run the
+   one-time enrollment command above. The operator supplies the key only when
+   needed; it is never stored in the repository, Ansible Vault, inventory, or
+   container configuration.
 
 ## Tailscale Serve and hardening
 
