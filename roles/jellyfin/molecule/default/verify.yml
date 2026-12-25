@@ -3,6 +3,16 @@
   hosts: all
   gather_facts: false
   tasks:
+    - name: Load Jellyfin role defaults for verification
+      ansible.builtin.include_vars:
+        file: ../../defaults/main.yml
+        name: jellyfin_role_defaults
+
+    - name: Verify Jellyfin defaults to all-interface binding
+      ansible.builtin.assert:
+        that:
+          - jellyfin_role_defaults.jellyfin_bind_address == ''
+
     - name: Get jellyfin container state
       community.docker.docker_container:
         name: jellyfin
@@ -15,3 +25,10 @@
           - result.container['State']['Restarting'] == false
           - result.container['Config']['Image'] == jellyfin_expected_image
           - jellyfin_image_version not in ["latest", "nightly", "develop"]
+          - result.container['HostConfig']['PortBindings'] | length == 1
+          - >-
+            result.container['HostConfig']['PortBindings']['8096/tcp'][0]['HostIp']
+            == jellyfin_bind_address
+          - >-
+            result.container['HostConfig']['PortBindings']['8096/tcp'][0]['HostPort']
+            == jellyfin_role_defaults.jellyfin_port_http
