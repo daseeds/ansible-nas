@@ -1,0 +1,156 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Load role defaults for verification
+      ansible.builtin.include_vars:
+        file: ../../defaults/main.yml
+        name: tailscale_role_defaults
+
+    - name: Verify Tailscale is opt-in by default with pinned image and tailnet settings
+      ansible.builtin.assert:
+        that:
+          - tailscale_role_defaults.tailscale_enabled is false
+          - tailscale_role_defaults.tailscale_container_name == 'tailscale'
+          - tailscale_role_defaults.tailscale_image_name == 'tailscale/tailscale'
+          - tailscale_role_defaults.tailscale_image_version == 'v1.106.6'
+          - tailscale_role_defaults.tailscale_memory == '256m'
+          - tailscale_role_defaults.tailscale_hostname == 'athena'
+          - tailscale_role_defaults.tailscale_tailnet_domain == 'kooka-pleco.ts.net'
+          - tailscale_role_defaults.tailscale_tag == 'tag:athena'
+          - >-
+            tailscale_role_defaults.tailscale_jellyfin_upstream ==
+            'http://192.168.1.99:8096'
+          - >-
+            tailscale_role_defaults.keys() |
+            select('match', '(?i)auth.*key') | list | length == 0
+
+    - name: Get Tailscale container info
+      community.docker.docker_container_info:
+        name: "{{ tailscale_role_defaults.tailscale_container_name }}"
+      register: tailscale_info
+
+    - name: Verify the Tailscale container is running with the managed configuration
+      ansible.builtin.assert:
+        that:
+          - tailscale_info.exists
+          - tailscale_info.container.State.Status == 'running'
+          - tailscale_info.container.State.Restarting == false
+          - >-
+            tailscale_info.container.Config.Image ==
+            (tailscale_role_defaults.tailscale_image_name ~ ':' ~
+            tailscale_role_defaults.tailscale_image_version)
+          - tailscale_info.container.HostConfig.NetworkMode == 'bridge'
+          - tailscale_info.container.HostConfig.RestartPolicy.Name == 'unless-stopped'
+          - tailscale_info.container.HostConfig.Memory == 268435456
+          - >-
+            ((tailscale_info.container.HostConfig.CapAdd | default([])) | sort) ==
+            ['NET_ADMIN', 'NET_RAW']
+          - (tailscale_info.container.HostConfig.Privileged | default(false)) == false
+          - (tailscale_info.container.HostConfig.PortBindings | default({}, true)) | length == 0
+          - (tailscale_info.container.NetworkSettings.Ports | default({}, true)) | length == 0
+          - (tailscale_info.container.Config.ExposedPorts | default({}, true)) | length == 0
+          - >-
+            (tailscale_info.container.Config.Labels | default({}, true) | dict2items |
+            selectattr('key', 'match', '^traefik\\.') | list | length) == 0
+          - >-
+            (tailscale_info.container.HostConfig.Devices | default([]) |
+            selectattr('PathOnHost', 'equalto', '/dev/net/tun') |
+            selectattr('PathInContainer', 'equalto', '/dev/net/tun') |
+            list | length) == 1
+
+    - name: Verify Tailscale state and configuration mounts
+      ansible.builtin.assert:
+        that:
+          - >-
+            (tailscale_info.container.Mounts | default([]) |
+            selectattr('Destination', 'equalto', '/var/lib/tailscale') |
+            list | length) == 1
+          - >-
+            ((tailscale_info.container.Mounts | default([]) |
+            selectattr('Destination', 'equalto', '/var/lib/tailscale') |
+            first).Source) == (docker_home ~ '/tailscale/state')
+          - >-
+            (tailscale_info.container.Mounts | default([]) |
+            selectattr('Destination', 'equalto', '/config') |
+            list | length) == 1
+          - >-
+            ((tailscale_info.container.Mounts | default([]) |
+            selectattr('Destination', 'equalto', '/config') |
+            first).Source) == (docker_home ~ '/tailscale/config')
+          - >-
+            ((tailscale_info.container.Mounts | default([]) |
+            selectattr('Destination', 'equalto', '/config') |
+            first).RW) == false
+
+    - name: Verify Tailscale kernel/TUN, identity, and Serve environment configuration
+      ansible.builtin.assert:
+        that:
+          - "'TS_USERSPACE=false' in tailscale_info.container.Config.Env"
+          - "'TS_STATE_DIR=/var/lib/tailscale' in tailscale_info.container.Config.Env"
+          - "'TS_AUTH_ONCE=true' in tailscale_info.container.Config.Env"
+          - "'TS_HOSTNAME=athena' in tailscale_info.container.Config.Env"
+          - "'TS_SERVE_CONFIG=/config/serve.json' in tailscale_info.container.Config.Env"
+          - >-
+            ('TS_EXTRA_ARGS=--advertise-tags=tag:athena '
+            ~ '--accept-routes=false --advertise-exit-node=false --ssh=false')
+            in tailscale_info.container.Config.Env
+
+    - name: Verify no enrollment auth key is provided to the Tailscale container
+      ansible.builtin.assert:
+        that:
+          - >-
+            (tailscale_info.container.Config.Env | default([]) |
+            select('match', '^TS_AUTHKEY=') | list | length) == 0
+          - >-
+            '--auth-key' not in
+            (tailscale_info.container.Config.Env | default([]) | join(' '))
+          - >-
+            '--auth-key' not in
+            (tailscale_info.container.Config.Cmd | default([]) | join(' '))
+          - >-
+            '--auth-key' not in
+            (tailscale_info.container.Args | default([]) | join(' '))
+
+    - name: Verify Tailscale hardening flags are not weakened
+      ansible.builtin.assert:
+        that:
+          - >-
+            '--advertise-routes' not in
+            (tailscale_info.container.Config.Env | default([]) | join(' '))
+          - >-
+            '--advertise-exit-node=true' not in
+            (tailscale_info.container.Config.Env | default([]) | join(' '))
+          - >-
+            '--accept-routes=true' not in
+            (tailscale_info.container.Config.Env | default([]) | join(' '))
+          - >-
+            '--ssh=true' not in
+            (tailscale_info.container.Config.Env | default([]) | join(' '))
+          - >-
+            'funnel' not in
+            (tailscale_info.container.Config.Env | default([]) | join(' ') | lower)
+
+    - name: Read the rendered Tailscale Serve configuration
+      ansible.builtin.slurp:
+        src: "{{ docker_home }}/tailscale/config/serve.json"
+      register: tailscale_serve_file
+
+    - name: Parse the rendered Tailscale Serve configuration
+      ansible.builtin.set_fact:
+        tailscale_serve_config: "{{ tailscale_serve_file.content | b64decode | from_json }}"
+
+    - name: Verify the rendered Tailscale Serve configuration targets Jellyfin over HTTPS
+      ansible.builtin.assert:
+        that:
+          - tailscale_serve_config.TCP['443'].HTTPS is true
+          - >-
+            tailscale_serve_config.Web.keys() | list ==
+            ['athena.kooka-pleco.ts.net:443']
+          - >-
+            tailscale_serve_config.Web['athena.kooka-pleco.ts.net:443'].Handlers['/'] ==
+            {'Proxy': 'http://192.168.1.99:8096'}
+          - >-
+            (tailscale_serve_config.AllowFunnel | default({}, true))
+            .get('athena.kooka-pleco.ts.net:443', false) is false
