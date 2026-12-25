@@ -8,11 +8,6 @@
         file: ../../defaults/main.yml
         name: jellyfin_role_defaults
 
-    - name: Read the daseeds deployment inventory for verification
-      ansible.builtin.slurp:
-        src: "{{ playbook_dir }}/../../../../inventories/daseeds/group_vars/nas/nas.yml"
-      register: daseeds_inventory_file
-
     - name: Verify Jellyfin defaults to all-interface binding
       ansible.builtin.assert:
         that:
@@ -22,10 +17,12 @@
       ansible.builtin.assert:
         that:
           - >-
-            (daseeds_inventory_file.content | b64decode) is search(
+            (lookup('file', playbook_dir ~
+            '/../../../../inventories/daseeds/group_vars/nas/nas.yml')) is search(
             '(?m)^jellyfin_enabled:[ \\t]+true[ \\t]*(?:#.*)?$')
           - >-
-            (daseeds_inventory_file.content | b64decode) is search(
+            (lookup('file', playbook_dir ~
+            '/../../../../inventories/daseeds/group_vars/nas/nas.yml')) is search(
             '(?m)^jellyfin_bind_address:[ \\t]+"192\\.168\\.1\\.99"[ \\t]*(?:#.*)?$')
 
     - name: Test that invalid Jellyfin bind addresses are rejected
