@@ -126,7 +126,8 @@
           - "'TS_SERVE_CONFIG=/config/serve.json' in tailscale_info.container.Config.Env"
           - >-
             ('TS_EXTRA_ARGS=--advertise-tags=tag:nas '
-            ~ '--accept-routes=false --advertise-exit-node=false --ssh=false')
+            ~ '--accept-dns=false --accept-routes=false '
+            ~ '--advertise-exit-node=false --ssh=false')
             in tailscale_info.container.Config.Env
 
     - name: Verify no enrollment auth key is provided to the Tailscale container
@@ -156,6 +157,9 @@
             (tailscale_info.container.Config.Env | default([]) | join(' '))
           - >-
             '--accept-routes=true' not in
+            (tailscale_info.container.Config.Env | default([]) | join(' '))
+          - >-
+            '--accept-dns=true' not in
             (tailscale_info.container.Config.Env | default([]) | join(' '))
           - >-
             '--ssh=true' not in

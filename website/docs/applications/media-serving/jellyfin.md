@@ -143,15 +143,18 @@ operator supplies a tagged auth key only for the one-time enrollment command.
      --auth-key="$TS_AUTHKEY" \
      --hostname=nas \
      --advertise-tags=tag:nas \
+     --accept-dns=false \
      --accept-routes=false \
      --advertise-exit-node=false \
      --ssh=false
    unset TS_AUTHKEY
    ```
 
-   The key is passed only to this command. Never store it in plaintext
-   inventory, Ansible Vault, a committed file, or container environment
-   configuration.
+   The key is passed only to this command. The flags spell out the complete set
+   of non-default `tailscale up` settings used by the container (including
+   `--accept-dns=false`) so enrollment preserves the configured behavior. Never
+   store the key in plaintext inventory, Ansible Vault, a committed file, or
+   container environment configuration.
 4. Confirm the node appears in the admin console with the configured hostname
    and tag (for example, `nas` with `tag:nas`), MagicDNS name
    `<nas-hostname>.<tailnet-domain>` (for example, `nas.example.ts.net`), and

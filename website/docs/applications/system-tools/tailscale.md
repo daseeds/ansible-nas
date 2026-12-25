@@ -128,15 +128,18 @@ this one-time command and is not saved by Ansible.
      --auth-key="$TS_AUTHKEY" \
      --hostname=nas \
      --advertise-tags=tag:nas \
+     --accept-dns=false \
      --accept-routes=false \
      --advertise-exit-node=false \
      --ssh=false
    unset TS_AUTHKEY
    ```
 
-   The key is passed only to this command. Do not store it in plaintext
-   inventory, Ansible Vault, a committed file, or container environment
-   configuration.
+   The key is passed only to this command. The flags spell out the complete set
+   of non-default `tailscale up` settings used by the container (including
+   `--accept-dns=false`) so enrollment preserves the configured behavior. Do
+   not store the key in plaintext inventory, Ansible Vault, a committed file,
+   or container environment configuration.
 4. Confirm the node appears in the admin console with the configured hostname
    and tag (for example `nas` with `tag:nas`), MagicDNS name
    `<tailscale_hostname>.<tailscale_tailnet_domain>` (for example
@@ -220,9 +223,11 @@ The container runs with:
   ports, and no Traefik labels. It does not use host networking.
 - `TS_HOSTNAME` set from `tailscale_hostname` (placeholder `nas`) and
   `TS_EXTRA_ARGS` requesting `--advertise-tags` from `tailscale_tag`
-  (placeholder `tag:nas`), `--accept-routes=false`,
+  (placeholder `tag:nas`), `--accept-dns=false`, `--accept-routes=false`,
   `--advertise-exit-node=false`, and `--ssh=false`. No subnet routes, exit
-  node, Tailscale SSH, or Funnel are configured.
+  node, Tailscale SSH, or Funnel are configured. `--accept-dns=false` prevents
+  the container from taking over its own DNS resolver; MagicDNS still resolves
+  the node on remote tailnet devices because it is enabled in the tailnet.
 - State persisted at `tailscale_state_directory` (by default
   `{{ docker_home }}/tailscale/state`) mounted at `/var/lib/tailscale` with
   `TS_STATE_DIR=/var/lib/tailscale` and `TS_AUTH_ONCE=true`.

@@ -40,6 +40,7 @@
           TS_HOSTNAME: "{{ tailscale_hostname }}"
           TS_EXTRA_ARGS: >-
             --advertise-tags={{ tailscale_tag }}
+            --accept-dns=false
             --accept-routes=false
             --advertise-exit-node=false
             --ssh=false
