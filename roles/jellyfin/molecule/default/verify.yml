@@ -3,6 +3,44 @@
   hosts: all
   gather_facts: false
   tasks:
+    - name: Load Jellyfin role defaults for verification
+      ansible.builtin.include_vars:
+        file: ../../defaults/main.yml
+        name: jellyfin_role_defaults
+
+    - name: Verify Jellyfin defaults to all-interface binding
+      ansible.builtin.assert:
+        that:
+          - jellyfin_role_defaults.jellyfin_bind_address == ''
+
+    - name: Verify daseeds enables Jellyfin on the LAN address
+      ansible.builtin.assert:
+        that:
+          - >-
+            (lookup('file', playbook_dir ~
+            '/../../../../inventories/daseeds/group_vars/nas/nas.yml')) is search(
+            '(?m)^jellyfin_enabled:[ \\t]+true[ \\t]*(?:#.*)?$')
+          - >-
+            (lookup('file', playbook_dir ~
+            '/../../../../inventories/daseeds/group_vars/nas/nas.yml')) is search(
+            '(?m)^jellyfin_bind_address:[ \\t]+"192\\.168\\.1\\.99"[ \\t]*(?:#.*)?$')
+
+    - name: Test that invalid Jellyfin bind addresses are rejected
+      ansible.builtin.include_tasks: tasks/reject_invalid_bind_address.yml
+      loop:
+        - name: hostname instead of an IPv4 address
+          value: "not-an-ip"
+        - name: out-of-range IPv4 octet
+          value: "192.0.2.999"
+        - name: incomplete IPv4 address
+          value: "192.0.2"
+        - name: IPv4 address with a port
+          value: "192.0.2.10:8096"
+        - name: IPv6 address
+          value: "2001:db8::1"
+      loop_control:
+        loop_var: invalid_jellyfin_bind_address_case
+
     - name: Get jellyfin container state
       community.docker.docker_container:
         name: jellyfin
@@ -15,3 +53,84 @@
           - result.container['State']['Restarting'] == false
           - result.container['Config']['Image'] == jellyfin_expected_image
           - jellyfin_image_version not in ["latest", "nightly", "develop"]
+          - result.container['HostConfig']['PortBindings'] | length == 1
+          - >-
+            result.container['HostConfig']['PortBindings']['8096/tcp'][0]['HostIp']
+            == jellyfin_bind_address
+          - >-
+            result.container['HostConfig']['PortBindings']['8096/tcp'][0]['HostPort']
+            == jellyfin_role_defaults.jellyfin_port_http
+          - >-
+            result.container['Config']['Labels']['homepage.href'] ==
+            ('http://' ~ jellyfin_bind_address ~ ':' ~
+            jellyfin_role_defaults.jellyfin_port_http)
+          - >-
+            result.container['Config']['Labels']['homepage.widget.url'] ==
+            ('http://' ~ jellyfin_bind_address ~ ':' ~
+            jellyfin_role_defaults.jellyfin_port_http)
+
+    - name: Verify Jellyfin responds on its HTTP port while the container is running
+      community.docker.docker_container_exec:
+        container: "{{ jellyfin_role_defaults.jellyfin_container_name }}"
+        command: >-
+          curl -sS -o /dev/null -w '%{http_code}'
+          http://127.0.0.1:8096/health
+      register: jellyfin_http
+      until: >-
+        jellyfin_http.rc == 0 and
+        (jellyfin_http.stdout | int) >= 200 and
+        (jellyfin_http.stdout | int) < 400
+      retries: 30
+      delay: 5
+
+    - name: Assert Jellyfin returned an HTTP response on its expected port
+      ansible.builtin.assert:
+        that:
+          - jellyfin_http.rc == 0
+          - jellyfin_http.stdout | int >= 200
+          - jellyfin_http.stdout | int < 400
+
+    - name: Set a test default IPv4 address for the Homepage fallback
+      ansible.builtin.set_fact:
+        ansible_default_ipv4:
+          address: "192.0.2.10"
+
+    - name: Verify default all-interface binding behavior
+      block:
+        - name: Start Jellyfin with the default all-interface bind address
+          ansible.builtin.include_role:
+            name: "{{ playbook_dir }}/../../../../roles/jellyfin"
+          vars:
+            jellyfin_enabled: true
+            jellyfin_container_name: jellyfin_all_interfaces
+            jellyfin_config_directory: "{{ docker_home }}/jellyfin_all_interfaces/config"
+            jellyfin_port_http: "18096"
+            jellyfin_bind_address: ""
+
+        - name: Get all-interface Jellyfin container state
+          community.docker.docker_container_info:
+            name: jellyfin_all_interfaces
+          register: jellyfin_all_interfaces_info
+
+        - name: Verify the default all-interface port binding and Homepage fallback
+          ansible.builtin.assert:
+            that:
+              - jellyfin_all_interfaces_info.exists
+              - jellyfin_all_interfaces_info.container.State.Status == 'running'
+              - >-
+                jellyfin_all_interfaces_info.container.HostConfig.PortBindings['8096/tcp'][0]['HostIp']
+                in ['', '0.0.0.0', '::']
+              - >-
+                jellyfin_all_interfaces_info.container.HostConfig.PortBindings['8096/tcp'][0]['HostPort']
+                == '18096'
+              - >-
+                jellyfin_all_interfaces_info.container.Config.Labels['homepage.href']
+                == 'http://192.0.2.10:18096'
+              - >-
+                jellyfin_all_interfaces_info.container.Config.Labels['homepage.widget.url']
+                == 'http://192.0.2.10:18096'
+      always:
+        - name: Remove the temporary all-interface Jellyfin container
+          community.docker.docker_container:
+            name: jellyfin_all_interfaces
+            state: absent

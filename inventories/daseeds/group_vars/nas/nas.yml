@@ -227,6 +227,7 @@ media_stack_group_id: "1001"
 
 # Applications
 jellyfin_enabled: true
+jellyfin_bind_address: "192.168.1.99"
 jellyfin_image_version: "12.4ubu2604-ls64"
 radarr_enabled: true
 radarr_image_version: "7.1.2.11103-ls332"
@@ -242,6 +243,14 @@ cloudflare_ddns_enabled: false
 # Store the tunnel token as vault_cloudflare_tunnel_token in an Ansible Vault
 # file under group_vars/nas/ before deploying.
 cloudflare_tunnel_enabled: true
+# Remote Jellyfin access uses the private tailnet. Supply the tagged
+# enrollment auth key manually only when enrolling; never store it here or in
+# Ansible Vault.
+tailscale_enabled: true
+tailscale_hostname: "athena"
+tailscale_tailnet_domain: "kooka-pleco.ts.net"
+tailscale_tag: "tag:athena"
+tailscale_jellyfin_upstream: "http://192.168.1.99:8096"
 syncthing_enabled: false
 stats_enabled: false
 n8n_enabled: false

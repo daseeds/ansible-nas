@@ -27,6 +27,8 @@ jellyfin_group_id: "{{ media_stack_group_id }}"
 # network
 jellyfin_hostname: "jellyfin"
 jellyfin_port_http: "8096"
+# Optional IPv4 address to bind the published HTTP port to; empty binds all host interfaces.
+jellyfin_bind_address: ""
 
 # docker
 jellyfin_container_name: "jellyfin"

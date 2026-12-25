@@ -1,0 +1,21 @@
+---
+tailscale_enabled: false
+
+# tailnet (generic placeholders; set deployment-specific values in inventory)
+tailscale_hostname: "nas"
+tailscale_tailnet_domain: "example.ts.net"
+tailscale_tag: "tag:nas"
+tailscale_jellyfin_upstream: "http://192.0.2.10:8096"
+
+# directories
+tailscale_data_directory: "{{ docker_home }}/tailscale"
+tailscale_state_directory: "{{ tailscale_data_directory }}/state"
+tailscale_config_directory: "{{ tailscale_data_directory }}/config"
+
+# docker
+tailscale_container_name: "tailscale"
+tailscale_image_name: "tailscale/tailscale"
+tailscale_image_version: "v1.106.6"
+
+# specs
+tailscale_memory: "256m"
