@@ -1,0 +1,55 @@
+---
+- name: Start Tailscale
+  block:
+    - name: Create Tailscale state and configuration directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ tailscale_state_directory }}"
+        - "{{ tailscale_config_directory }}"
+
+    - name: Template the Tailscale Serve configuration
+      ansible.builtin.template:
+        src: serve.json.j2
+        dest: "{{ tailscale_config_directory }}/serve.json"
+        mode: "0644"
+
+    - name: Start the Tailscale container
+      community.docker.docker_container:
+        name: "{{ tailscale_container_name }}"
+        image: "{{ tailscale_image_name }}:{{ tailscale_image_version }}"
+        pull: true
+        state: started
+        restart_policy: unless-stopped
+        memory: "{{ tailscale_memory }}"
+        network_mode: bridge
+        capabilities:
+          - NET_ADMIN
+          - NET_RAW
+        devices:
+          - "/dev/net/tun:/dev/net/tun"
+        volumes:
+          - "{{ tailscale_state_directory }}:/var/lib/tailscale:rw"
+          - "{{ tailscale_config_directory }}:/config:ro"
+        env:
+          TS_USERSPACE: "false"
+          TS_STATE_DIR: "/var/lib/tailscale"
+          TS_AUTH_ONCE: "true"
+          TS_HOSTNAME: "{{ tailscale_hostname }}"
+          TS_EXTRA_ARGS: >-
+            --advertise-tags={{ tailscale_tag }}
+            --accept-routes=false
+            --advertise-exit-node=false
+            --ssh=false
+          TS_SERVE_CONFIG: "/config/serve.json"
+  when: tailscale_enabled | bool
+
+- name: Stop Tailscale
+  block:
+    - name: Stop Tailscale
+      community.docker.docker_container:
+        name: "{{ tailscale_container_name }}"
+        state: absent
+  when: not (tailscale_enabled | bool)

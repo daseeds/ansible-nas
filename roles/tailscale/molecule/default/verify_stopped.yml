@@ -1,0 +1,42 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Load role defaults for verification
+      ansible.builtin.include_vars:
+        file: ../../defaults/main.yml
+        name: tailscale_role_defaults
+
+    - name: Verify Tailscale is disabled by default
+      ansible.builtin.assert:
+        that:
+          - tailscale_role_defaults.tailscale_enabled is false
+
+    - name: Get Tailscale container info after disabling
+      community.docker.docker_container_info:
+        name: "{{ tailscale_role_defaults.tailscale_container_name }}"
+      register: stopped_info
+
+    - name: Check preserved Tailscale state and configuration directories
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ docker_home }}/tailscale/state"
+        - "{{ docker_home }}/tailscale/config"
+      register: preserved_directories
+
+    - name: Try to stop and remove Tailscale
+      community.docker.docker_container:
+        name: "{{ tailscale_role_defaults.tailscale_container_name }}"
+        state: absent
+      register: result
+
+    - name: Check Tailscale is absent while state and configuration are preserved
+      ansible.builtin.assert:
+        that:
+          - not stopped_info.exists
+          - not result.changed
+          - >-
+            (preserved_directories.results |
+            map(attribute='stat.exists') | list) == [true, true]
