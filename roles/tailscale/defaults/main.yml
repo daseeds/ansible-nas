@@ -1,11 +1,11 @@
 ---
 tailscale_enabled: false
 
-# tailnet
-tailscale_hostname: "athena"
-tailscale_tailnet_domain: "kooka-pleco.ts.net"
-tailscale_tag: "tag:athena"
-tailscale_jellyfin_upstream: "http://192.168.1.99:8096"
+# tailnet (generic placeholders; set deployment-specific values in inventory)
+tailscale_hostname: "nas"
+tailscale_tailnet_domain: "example.ts.net"
+tailscale_tag: "tag:nas"
+tailscale_jellyfin_upstream: "http://192.0.2.10:8096"
 
 # directories
 tailscale_data_directory: "{{ docker_home }}/tailscale"

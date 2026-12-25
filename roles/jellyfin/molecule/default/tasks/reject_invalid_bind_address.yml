@@ -1,0 +1,22 @@
+---
+- name: Reject invalid Jellyfin bind address
+  block:
+    - name: Run Jellyfin validation with an invalid bind address
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir }}/../../../../roles/jellyfin"
+        tasks_from: validate.yml
+      vars:
+        jellyfin_bind_address: "{{ invalid_jellyfin_bind_address_case.value }}"
+
+    - name: Fail when invalid Jellyfin bind address is accepted
+      ansible.builtin.fail:
+        msg: >-
+          Jellyfin accepted an invalid bind address:
+          {{ invalid_jellyfin_bind_address_case.name }}
+
+  rescue:
+    - name: Confirm validation rejected the invalid bind address
+      ansible.builtin.assert:
+        that:
+          - "'Jellyfin' in ansible_failed_result.msg"
+          - "'jellyfin_bind_address' in ansible_failed_result.msg"
