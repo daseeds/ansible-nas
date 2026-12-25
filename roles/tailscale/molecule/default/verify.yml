@@ -12,11 +12,6 @@
       ansible.builtin.include_vars:
         file: ../../defaults/main.yml
 
-    - name: Read the daseeds deployment inventory for verification
-      ansible.builtin.slurp:
-        src: "{{ playbook_dir }}/../../../../inventories/daseeds/group_vars/nas/nas.yml"
-      register: daseeds_inventory_file
-
     - name: Verify Tailscale is opt-in by default with pinned image and generic tailnet settings
       ansible.builtin.assert:
         that:
@@ -39,22 +34,28 @@
       ansible.builtin.assert:
         that:
           - >-
-            (daseeds_inventory_file.content | b64decode) is search(
+            (lookup('file', playbook_dir ~
+            '/../../../../inventories/daseeds/group_vars/nas/nas.yml')) is search(
             '(?m)^tailscale_enabled:[ \\t]+true[ \\t]*(?:#.*)?$')
           - >-
-            (daseeds_inventory_file.content | b64decode) is search(
+            (lookup('file', playbook_dir ~
+            '/../../../../inventories/daseeds/group_vars/nas/nas.yml')) is search(
             '(?m)^tailscale_hostname:[ \\t]+["\\x27]?[^\\s"\\x27#][^\\r\\n]*$')
           - >-
-            (daseeds_inventory_file.content | b64decode) is search(
+            (lookup('file', playbook_dir ~
+            '/../../../../inventories/daseeds/group_vars/nas/nas.yml')) is search(
             '(?m)^tailscale_tailnet_domain:[ \\t]+["\\x27]?[A-Za-z0-9.-]+\\.ts\\.net["\\x27]?[ \\t]*(?:#.*)?$')
           - >-
-            (daseeds_inventory_file.content | b64decode) is search(
+            (lookup('file', playbook_dir ~
+            '/../../../../inventories/daseeds/group_vars/nas/nas.yml')) is search(
             '(?m)^tailscale_tag:[ \\t]+["\\x27]?tag:[A-Za-z0-9-]+["\\x27]?[ \\t]*(?:#.*)?$')
           - >-
-            (daseeds_inventory_file.content | b64decode) is search(
+            (lookup('file', playbook_dir ~
+            '/../../../../inventories/daseeds/group_vars/nas/nas.yml')) is search(
             '(?m)^tailscale_jellyfin_upstream:[ \\t]+["\\x27]?http://([0-9]{1,3}\\.){3}[0-9]{1,3}:[0-9]+["\\x27]?[ \\t]*(?:#.*)?$')
           - >-
-            (daseeds_inventory_file.content | b64decode) is not search(
+            (lookup('file', playbook_dir ~
+            '/../../../../inventories/daseeds/group_vars/nas/nas.yml')) is not search(
             '(?mi)^[ \\t]*(?!#)[^#\\r\\n\\s:=]*(?:ts_authkey|auth[_-]?key)[^#\\r\\n\\s:=]*[ \\t]*[:=]')
 
     - name: Get Tailscale container info
