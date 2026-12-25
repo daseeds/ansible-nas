@@ -242,10 +242,14 @@ placeholder defaults, the rendered configuration is:
 }
 ```
 
-The role sets `TS_EXPERIMENTAL_SERVICE_AUTO_ADVERTISEMENT=true` so
-`containerboot` advertises Services defined in the configuration on startup.
-The Service must already be defined in the admin console and the host approved
-(or auto-approved). Ensure Jellyfin is reachable at the address configured by
+The role sets `TS_EXPERIMENTAL_SERVICE_AUTO_ADVERTISEMENT=true` and explicitly
+runs `tailscale serve advertise` after starting the container so
+`containerboot` advertises the configured Service even after the Serve config
+is applied or the container is restarted. The Service must already be defined
+in the admin console and the host approved (or auto-approved). After a raw
+container restart outside Ansible, run
+`docker exec tailscale tailscale serve advertise <tailscale_service_name>` if
+the admin console reports the host is not advertising the Service. Ensure Jellyfin is reachable at the address configured by
 `tailscale_jellyfin_upstream` (placeholder `http://192.0.2.10:8096`). Jellyfin
 authentication remains in place behind the tailnet boundary; the role does not
 change Jellyfin application settings, users, libraries, or media mounts.
@@ -336,7 +340,8 @@ addresses from your deployment inventory in place of the placeholders below.
   through Cloudflare Tunnel.
 - [ ] No public Jellyfin listener or router port forwarding is exposed.
 - [ ] A container restart or redeploy keeps the same node identity without an
-  auth key and the Service returns to connected.
+  auth key and the Service returns to connected (redeploy the role or run
+  `tailscale serve advertise` after a raw restart if needed).
 - [ ] Disabling the role removes the container while preserving state and the
   Service stops advertising.
 - [ ] Fresh-state restore with a new tagged auth key re-enrolls the node and
@@ -353,7 +358,10 @@ addresses from your deployment inventory in place of the placeholders below.
 - **Service host is pending approval or not advertising:** Confirm the Service
   is defined with endpoint `tcp:443` and the configured tag, then check
   **Services** in the admin console for a pending host advertisement. Approve
-  it or add an `autoApprovers` policy. Inspect
+  it or add an `autoApprovers` policy. If the host shows "Not advertising the
+  service" after a raw container restart, run
+  `docker exec tailscale tailscale serve advertise {{ tailscale_service_name }}`
+  or redeploy the Tailscale role. Inspect
   `docker exec tailscale tailscale serve status` and
   `docker exec tailscale tailscale status --json`.
 - **Enrollment key rejected or expired:** Generate a new key with the tag

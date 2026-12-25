@@ -261,9 +261,11 @@ auth key, and re-approve the Service host if auto-approval is not configured.
 - **Service host is pending approval or not advertising:** Confirm the Service
   is defined with endpoint `tcp:443` and the configured tag, then check
   **Services** in the admin console for a pending host advertisement. Approve
-  it or add an `autoApprovers` policy. Inspect
-  `docker exec tailscale tailscale serve status` and
-  `docker exec tailscale tailscale status --json`.
+  it or add an `autoApprovers` policy. If the host shows "Not advertising the
+  service" after a raw container restart, run
+  `docker exec tailscale tailscale serve advertise svc:jellyfin` or redeploy
+  the Tailscale role. Inspect `docker exec tailscale tailscale serve status`
+  and `docker exec tailscale tailscale status --json`.
 - **The tailnet Service HTTPS URL has no valid certificate:** Confirm MagicDNS
   and HTTPS certificates are enabled in the admin console, the Service is
   defined, the node has the configured tag, and the Service host is approved.
