@@ -4,6 +4,7 @@ provisioner:
     group_vars:
       all:
         jellyfin_enabled: true
+        jellyfin_bind_address: "127.0.0.1"
         jellyfin_image_name: linuxserver/jellyfin
         jellyfin_image_version: "10.10.7"
         jellyfin_expected_image: "linuxserver/jellyfin:10.10.7"
