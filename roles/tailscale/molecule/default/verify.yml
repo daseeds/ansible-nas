@@ -8,7 +8,16 @@
         file: ../../defaults/main.yml
         name: tailscale_role_defaults
 
-    - name: Verify Tailscale is opt-in by default with pinned image and tailnet settings
+    - name: Load unprefixed role defaults for derived managed paths
+      ansible.builtin.include_vars:
+        file: ../../defaults/main.yml
+
+    - name: Load the daseeds deployment inventory for verification
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../../../inventories/daseeds/group_vars/nas/nas.yml"
+        name: daseeds_inventory
+
+    - name: Verify Tailscale is opt-in by default with pinned image and generic tailnet settings
       ansible.builtin.assert:
         that:
           - tailscale_role_defaults.tailscale_enabled is false
@@ -16,15 +25,33 @@
           - tailscale_role_defaults.tailscale_image_name == 'tailscale/tailscale'
           - tailscale_role_defaults.tailscale_image_version == 'v1.106.6'
           - tailscale_role_defaults.tailscale_memory == '256m'
-          - tailscale_role_defaults.tailscale_hostname == 'athena'
-          - tailscale_role_defaults.tailscale_tailnet_domain == 'kooka-pleco.ts.net'
-          - tailscale_role_defaults.tailscale_tag == 'tag:athena'
+          - tailscale_role_defaults.tailscale_hostname == 'nas'
+          - tailscale_role_defaults.tailscale_tailnet_domain == 'example.ts.net'
+          - tailscale_role_defaults.tailscale_tag == 'tag:nas'
           - >-
             tailscale_role_defaults.tailscale_jellyfin_upstream ==
-            'http://192.168.1.99:8096'
+            'http://192.0.2.10:8096'
           - >-
             tailscale_role_defaults.keys() |
             select('match', '(?i)auth.*key') | list | length == 0
+
+    - name: Verify daseeds carries explicit Tailscale deployment settings without an auth key
+      ansible.builtin.assert:
+        that:
+          - daseeds_inventory.tailscale_enabled is true
+          - daseeds_inventory.tailscale_hostname | default('', true) | length > 0
+          - >-
+            daseeds_inventory.tailscale_tailnet_domain is match(
+            '^[A-Za-z0-9.-]+\\.ts\\.net$')
+          - >-
+            daseeds_inventory.tailscale_tag is match(
+            '^tag:[A-Za-z0-9-]+$')
+          - >-
+            daseeds_inventory.tailscale_jellyfin_upstream is match(
+            '^http://([0-9]{1,3}\\.){3}[0-9]{1,3}:[0-9]+$')
+          - >-
+            (daseeds_inventory.keys() |
+            select('match', '(?i)auth.*key') | list | length) == 0
 
     - name: Get Tailscale container info
       community.docker.docker_container_info:
@@ -70,7 +97,7 @@
           - >-
             ((tailscale_info.container.Mounts | default([]) |
             selectattr('Destination', 'equalto', '/var/lib/tailscale') |
-            first).Source) == (docker_home ~ '/tailscale/state')
+            first).Source) == tailscale_state_directory
           - >-
             (tailscale_info.container.Mounts | default([]) |
             selectattr('Destination', 'equalto', '/config') |
@@ -78,7 +105,7 @@
           - >-
             ((tailscale_info.container.Mounts | default([]) |
             selectattr('Destination', 'equalto', '/config') |
-            first).Source) == (docker_home ~ '/tailscale/config')
+            first).Source) == tailscale_config_directory
           - >-
             ((tailscale_info.container.Mounts | default([]) |
             selectattr('Destination', 'equalto', '/config') |
@@ -90,10 +117,10 @@
           - "'TS_USERSPACE=false' in tailscale_info.container.Config.Env"
           - "'TS_STATE_DIR=/var/lib/tailscale' in tailscale_info.container.Config.Env"
           - "'TS_AUTH_ONCE=true' in tailscale_info.container.Config.Env"
-          - "'TS_HOSTNAME=athena' in tailscale_info.container.Config.Env"
+          - "'TS_HOSTNAME=nas' in tailscale_info.container.Config.Env"
           - "'TS_SERVE_CONFIG=/config/serve.json' in tailscale_info.container.Config.Env"
           - >-
-            ('TS_EXTRA_ARGS=--advertise-tags=tag:athena '
+            ('TS_EXTRA_ARGS=--advertise-tags=tag:nas '
             ~ '--accept-routes=false --advertise-exit-node=false --ssh=false')
             in tailscale_info.container.Config.Env
 
@@ -134,7 +161,7 @@
 
     - name: Read the rendered Tailscale Serve configuration
       ansible.builtin.slurp:
-        src: "{{ docker_home }}/tailscale/config/serve.json"
+        src: "{{ tailscale_config_directory }}/serve.json"
       register: tailscale_serve_file
 
     - name: Parse the rendered Tailscale Serve configuration
@@ -147,10 +174,10 @@
           - tailscale_serve_config.TCP['443'].HTTPS is true
           - >-
             tailscale_serve_config.Web.keys() | list ==
-            ['athena.kooka-pleco.ts.net:443']
+            ['nas.example.ts.net:443']
           - >-
-            tailscale_serve_config.Web['athena.kooka-pleco.ts.net:443'].Handlers['/'] ==
-            {'Proxy': 'http://192.168.1.99:8096'}
+            tailscale_serve_config.Web['nas.example.ts.net:443'].Handlers['/'] ==
+            {'Proxy': 'http://192.0.2.10:8096'}
           - >-
             (tailscale_serve_config.AllowFunnel | default({}, true))
-            .get('athena.kooka-pleco.ts.net:443', false) is false
+            .get('nas.example.ts.net:443', false) is false
