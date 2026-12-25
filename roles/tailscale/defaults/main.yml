@@ -5,6 +5,7 @@ tailscale_enabled: false
 tailscale_hostname: "nas"
 tailscale_tailnet_domain: "example.ts.net"
 tailscale_tag: "tag:nas"
+tailscale_service_name: "svc:jellyfin"
 tailscale_jellyfin_upstream: "http://192.0.2.10:8096"
 
 # directories

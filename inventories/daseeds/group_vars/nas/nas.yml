@@ -250,6 +250,7 @@ tailscale_enabled: true
 tailscale_hostname: "athena"
 tailscale_tailnet_domain: "kooka-pleco.ts.net"
 tailscale_tag: "tag:athena"
+tailscale_service_name: "svc:jellyfin"
 tailscale_jellyfin_upstream: "http://192.168.1.99:8096"
 syncthing_enabled: false
 stats_enabled: false

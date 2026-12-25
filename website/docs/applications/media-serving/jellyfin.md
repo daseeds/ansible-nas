@@ -45,19 +45,22 @@ Jellyfin access depends on where the client is:
   `http://192.0.2.10:8096`). Leaving `jellyfin_bind_address` empty keeps
   Jellyfin on all host interfaces; setting it to the NAS LAN address keeps
   Jellyfin off all other host interfaces.
-- **Remote tailnet:** With the opt-in [Tailscale](/docs/applications/system-tools/tailscale/)
-  role enabled, remote devices on the private tailnet use
-  `https://<nas-hostname>.<tailnet-domain>/` (for example,
-  `https://nas.example.ts.net/`) over HTTPS port 443. Tailscale Serve proxies
-  that endpoint to the Jellyfin origin configured in
-  `tailscale_jellyfin_upstream` (for example, `http://<nas-lan-ip>:8096`, such
-  as `http://192.0.2.10:8096`). Tailscale publishes Jellyfin only on the
-  tailnet HTTPS endpoint; Funnel is disabled, so there is no public hostname,
+- **Remote tailnet:** With the opt-in
+  [Tailscale](/docs/applications/system-tools/tailscale/) role enabled, remote
+  devices on the private tailnet use the Tailscale Service endpoint
+  `https://<service-name>.<tailnet-domain>/` (for example,
+  `https://jellyfin.example.ts.net/`) over HTTPS port 443. The Service name is
+  configured by `tailscale_service_name` (placeholder `svc:jellyfin`). Tailscale
+  Serve advertises that Service endpoint and proxies it to the Jellyfin origin
+  configured in `tailscale_jellyfin_upstream` (for example,
+  `http://<nas-lan-ip>:8096`, such as `http://192.0.2.10:8096`). The previous
+  node-scoped endpoint `https://<nas-hostname>.<tailnet-domain>/` is no longer
+  used for Jellyfin. Funnel is disabled, so there is no public hostname,
   public listener, router port forwarding, or reverse proxy exposed to the
   internet.
 
-Set the actual LAN address, tailnet hostname, tailnet domain, tag, and Jellyfin
-upstream in your deployment inventory
+Set the actual LAN address, tailnet hostname, tailnet domain, tag, Service
+name, and Jellyfin upstream in your deployment inventory
 (`inventories/<your_inventory>/group_vars/nas/nas.yml`). The role defaults and
 the examples here are generic placeholders, not a real deployment's values.
 Cloudflare Tunnel keeps its existing Glances and Immich routes unchanged and no
@@ -72,13 +75,24 @@ in the Tailscale admin console. The role does not automate admin-console or
 ACL changes and stores no Tailscale API or OAuth credentials.
 
 - **MagicDNS:** Enable MagicDNS for the tailnet so the node's MagicDNS name
-  `<nas-hostname>.<tailnet-domain>` (for example, `nas.example.ts.net`)
-  resolves on tailnet devices.
+  `<nas-hostname>.<tailnet-domain>` (for example, `nas.example.ts.net`) and
+  the Service MagicDNS name `<service-name>.<tailnet-domain>` (for example,
+  `jellyfin.example.ts.net`) resolve on tailnet devices.
 - **HTTPS certificates:** Enable HTTPS certificates so Tailscale Serve can
-  serve a valid certificate for that MagicDNS name.
+  serve a valid certificate for the Service MagicDNS name.
 - **Tag ownership:** Create and own the tag configured by `tailscale_tag`
-  (placeholder `tag:nas`) for the NAS service host.
+  (placeholder `tag:nas`) for the NAS Service host.
 - **MFA:** Enable multi-factor authentication on the tailnet account.
+- **Service definition:** Define the Service manually under
+  **Services > Advertise > Define a Service** using the name from
+  `tailscale_service_name` (placeholder `svc:jellyfin`, displayed as
+  `jellyfin`), endpoint `tcp:443`, and the configured tag. Service definition
+  and host approval remain manual admin-console steps.
+- **Service host approval:** After the NAS host advertises the Service, approve
+  it under **Services** or configure an `autoApprovers` policy as shown below.
+- **Clients:** Tailscale clients version 1.94 or later discover and use
+  Services without enabling `accept-routes`. Older Linux clients (1.93 or
+  earlier) need `tailscale set --accept-routes`.
 - Keep Tailscale Funnel, Tailscale SSH, subnet routes, and an exit node
   disabled for this node. Leave split-tunnel behavior in place so remote
   devices keep ordinary internet traffic on their local connection rather than
@@ -88,8 +102,9 @@ ACL changes and stores no Tailscale API or OAuth credentials.
 
 Apply the tailnet ACL policy manually in the Tailscale admin console. The
 policy should default to denying all paths and grant authorized tailnet members
-access only to the tagged NAS node on TCP 443. Replace `tag:nas` with the tag
-configured by `tailscale_tag` and narrow `autogroup:member` if only selected
+access only to the Jellyfin Service on TCP 443. Replace `tag:nas` with the tag
+configured by `tailscale_tag`, replace `svc:jellyfin` with
+`tailscale_service_name`, and narrow `autogroup:member` if only selected
 members should reach Jellyfin. Example policy:
 
 ```json
@@ -97,19 +112,26 @@ members should reach Jellyfin. Example policy:
   "tagOwners": {
     "tag:nas": ["autogroup:admin"]
   },
+  "autoApprovers": {
+    "services": {
+      "svc:jellyfin": ["tag:nas"]
+    }
+  },
   "grants": [
     {
       "src": ["autogroup:member"],
-      "dst": ["tag:nas"],
+      "dst": ["svc:jellyfin"],
       "ip": ["tcp:443"]
     }
   ]
 }
 ```
 
-Do not add grants for Jellyfin's LAN HTTP port (`8096`) or any other service.
-Every port and destination not explicitly granted remains denied by the
-default-deny policy.
+The `autoApprovers` block is optional; without it, approve the Service host
+manually in the admin console. Remove any direct grant to the NAS node's tag on
+port 443. Do not add grants for Jellyfin's LAN HTTP port (`8096`) or any other
+service. Every port and destination not explicitly granted remains denied by
+the default-deny policy.
 
 ## One-time enrollment and fresh-state restore
 
@@ -158,7 +180,8 @@ operator supplies a tagged auth key only for the one-time enrollment command.
 4. Confirm the node appears in the admin console with the configured hostname
    and tag (for example, `nas` with `tag:nas`), MagicDNS name
    `<nas-hostname>.<tailnet-domain>` (for example, `nas.example.ts.net`), and
-   key expiry disabled.
+   key expiry disabled. Confirm the Service host is approved and listed as
+   connected for `svc:jellyfin` with endpoint `tcp:443`.
 
 ### Auth-key expiry and persistent node authentication
 
@@ -184,9 +207,10 @@ auth key and repeat enrollment.
    `nas-reorder.yml` playbook so the role recreates the empty state and
    configuration directories and starts a fresh container.
 4. Generate a new auth key with the tag configured by `tailscale_tag` in the
-   admin console and repeat the one-time enrollment command above. The
-   operator supplies the key only when needed; it is never stored in the
-   repository, Ansible Vault, inventory, or container configuration.
+   admin console and repeat the one-time enrollment command above, then
+   re-approve the Service host if auto-approval is not configured. The operator
+   supplies the key only when needed; it is never stored in the repository,
+   Ansible Vault, inventory, or container configuration.
 
 ## Pinned image updates
 
@@ -208,19 +232,21 @@ the image deliberately:
    canonical `nas-reorder.yml` playbook. The role pulls the selected tag and
    recreates the container while preserving the state directory.
 4. Confirm the `tailscale` container is running, the node remains connected
-   with the configured hostname and tag, and the tailnet HTTPS URL serves
-   Jellyfin.
+   with the configured hostname and tag, the Service host remains approved and
+   connected, and the tailnet Service HTTPS URL serves Jellyfin.
 
 ## Disabled-role state preservation
 
 When `tailscale_enabled` is `false`, the Tailscale role stops and removes the
 `tailscale` container while preserving `tailscale_state_directory` (by default
 `{{ docker_home }}/tailscale/state`) and `tailscale_config_directory` (by
-default `{{ docker_home }}/tailscale/config`). Re-enabling the role recreates
-the container using the preserved node identity when the state directory is
-intact, without needing an auth key. To intentionally reset the node identity,
-disable the role, remove the state directory manually, and repeat the one-time
-enrollment workflow with a new tagged auth key.
+default `{{ docker_home }}/tailscale/config`). The Service host becomes
+offline; the Service definition remains in the admin console. Re-enabling the
+role recreates the container using the preserved node identity when the state
+directory is intact, re-advertises the Service, and needs no auth key. To
+intentionally reset the node identity, disable the role, remove the state
+directory manually, repeat the one-time enrollment workflow with a new tagged
+auth key, and re-approve the Service host if auto-approval is not configured.
 
 ## Troubleshooting
 
@@ -232,18 +258,32 @@ enrollment workflow with a new tagged auth key.
   configured by `tailscale_tag` in the admin console and repeat the enrollment
   command. Auth-key expiry does not invalidate an already enrolled node with
   preserved state.
-- **The tailnet HTTPS URL has no valid certificate:** Confirm MagicDNS and
-  HTTPS certificates are enabled in the admin console, the node has the
-  configured tag, and the node reports its MagicDNS name. Inspect
-  `docker exec tailscale tailscale status` and Tailscale Serve status.
-- **Serve returns an error or 502:** Confirm Jellyfin is reachable at the
-  configured `tailscale_jellyfin_upstream` address from the NAS host, the
-  rendered `{{ tailscale_config_directory }}/serve.json` is present, and
-  `TS_SERVE_CONFIG=/config/serve.json` is active. Check
+- **Service host is pending approval or not advertising:** Confirm the Service
+  is defined with endpoint `tcp:443` and the configured tag, then check
+  **Services** in the admin console for a pending host advertisement. Approve
+  it or add an `autoApprovers` policy. Inspect
+  `docker exec tailscale tailscale serve status` and
+  `docker exec tailscale tailscale status --json`.
+- **The tailnet Service HTTPS URL has no valid certificate:** Confirm MagicDNS
+  and HTTPS certificates are enabled in the admin console, the Service is
+  defined, the node has the configured tag, and the Service host is approved.
+  Inspect `docker exec tailscale tailscale status` and
   `docker exec tailscale tailscale serve status`.
+- **Service returns an error or 502:** Confirm Jellyfin is reachable at the
+  configured `tailscale_jellyfin_upstream` address from the NAS host, the
+  rendered `{{ tailscale_config_directory }}/serve.json` contains the
+  `services` configuration, and `TS_SERVE_CONFIG=/config/serve.json` is
+  active. Check `docker exec tailscale tailscale serve status` and
+  `docker exec tailscale tailscale serve get-config --all`.
 - **Access denied from a tailnet device:** Review the manually applied tailnet
-  policy for tag ownership and the TCP 443 grant. Default-deny blocks any
-  destination or port not explicitly granted.
+  policy for the Service grant on TCP 443 and confirm the direct node/tag grant
+  was removed. Default-deny blocks any destination or port not explicitly
+  granted.
+- **Service does not resolve or connect from a tailnet device:** Use a Tailscale
+  client version 1.94 or later. Linux clients running 1.93 or earlier need
+  `tailscale set --accept-routes`.
+- **The old node URL no longer serves Jellyfin:** This is expected; open the
+  Service URL `https://<service-name>.<tailnet-domain>/` instead.
 - **Kernel/TUN mode fails to start:** Confirm `/dev/net/tun` exists on the NAS
   host and the container has `NET_ADMIN` and `NET_RAW` capabilities with
   `TS_USERSPACE=false`. The container is not intended to use host networking or

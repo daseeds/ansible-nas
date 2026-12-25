@@ -1,19 +1,10 @@
 {
-  "TCP": {
-    "443": {
-      "HTTPS": true
-    }
-  },
-  "Web": {
-    "{{ tailscale_hostname }}.{{ tailscale_tailnet_domain }}:443": {
-      "Handlers": {
-        "/": {
-          "Proxy": "{{ tailscale_jellyfin_upstream }}"
-        }
+  "version": "0.0.1",
+  "services": {
+    "{{ tailscale_service_name }}": {
+      "endpoints": {
+        "tcp:443": "{{ tailscale_jellyfin_upstream }}"
       }
     }
-  },
-  "AllowFunnel": {
-    "{{ tailscale_hostname }}.{{ tailscale_tailnet_domain }}:443": false
   }
 }

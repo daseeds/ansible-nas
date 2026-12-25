@@ -10,7 +10,7 @@
         - "{{ tailscale_state_directory }}"
         - "{{ tailscale_config_directory }}"
 
-    - name: Template the Tailscale Serve configuration
+    - name: Template the Tailscale Service configuration
       ansible.builtin.template:
         src: serve.json.j2
         dest: "{{ tailscale_config_directory }}/serve.json"
@@ -45,6 +45,7 @@
             --advertise-exit-node=false
             --ssh=false
           TS_SERVE_CONFIG: "/config/serve.json"
+          TS_EXPERIMENTAL_SERVICE_AUTO_ADVERTISEMENT: "true"
   when: tailscale_enabled | bool
 
 - name: Stop Tailscale

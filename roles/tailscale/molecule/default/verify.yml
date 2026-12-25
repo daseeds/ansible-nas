@@ -23,6 +23,7 @@
           - tailscale_role_defaults.tailscale_hostname == 'nas'
           - tailscale_role_defaults.tailscale_tailnet_domain == 'example.ts.net'
           - tailscale_role_defaults.tailscale_tag == 'tag:nas'
+          - tailscale_role_defaults.tailscale_service_name == 'svc:jellyfin'
           - >-
             tailscale_role_defaults.tailscale_jellyfin_upstream ==
             'http://192.0.2.10:8096'
@@ -49,6 +50,10 @@
             (lookup('file', playbook_dir ~
             '/../../../../inventories/daseeds/group_vars/nas/nas.yml')) is search(
             '(?m)^tailscale_tag:[ \\t]+["\\x27]?tag:[A-Za-z0-9-]+["\\x27]?[ \\t]*(?:#.*)?$')
+          - >-
+            (lookup('file', playbook_dir ~
+            '/../../../../inventories/daseeds/group_vars/nas/nas.yml')) is search(
+            '(?m)^tailscale_service_name:[ \\t]+["\\x27]?svc:jellyfin["\\x27]?[ \\t]*(?:#.*)?$')
           - >-
             (lookup('file', playbook_dir ~
             '/../../../../inventories/daseeds/group_vars/nas/nas.yml')) is search(
@@ -125,6 +130,9 @@
           - "'TS_HOSTNAME=nas' in tailscale_info.container.Config.Env"
           - "'TS_SERVE_CONFIG=/config/serve.json' in tailscale_info.container.Config.Env"
           - >-
+            'TS_EXPERIMENTAL_SERVICE_AUTO_ADVERTISEMENT=true' in
+            tailscale_info.container.Config.Env
+          - >-
             ('TS_EXTRA_ARGS=--advertise-tags=tag:nas '
             ~ '--accept-dns=false --accept-routes=false '
             ~ '--advertise-exit-node=false --ssh=false')
@@ -177,16 +185,18 @@
       ansible.builtin.set_fact:
         tailscale_serve_config: "{{ tailscale_serve_file.content | b64decode | from_json }}"
 
-    - name: Verify the rendered Tailscale Serve configuration targets Jellyfin over HTTPS
+    - name: Verify the rendered Tailscale Service configuration targets Jellyfin over HTTPS
       ansible.builtin.assert:
         that:
-          - tailscale_serve_config.TCP['443'].HTTPS is true
+          - tailscale_serve_config.version == '0.0.1'
+          - tailscale_serve_config.keys() | list == ['version', 'services']
+          - tailscale_serve_config.services.keys() | list == ['svc:jellyfin']
           - >-
-            tailscale_serve_config.Web.keys() | list ==
-            ['nas.example.ts.net:443']
+            tailscale_serve_config.services['svc:jellyfin'].keys() | list ==
+            ['endpoints']
           - >-
-            tailscale_serve_config.Web['nas.example.ts.net:443'].Handlers['/'] ==
-            {'Proxy': 'http://192.0.2.10:8096'}
-          - >-
-            (tailscale_serve_config.AllowFunnel | default({}, true))
-            .get('nas.example.ts.net:443', false) is false
+            tailscale_serve_config.services['svc:jellyfin'].endpoints ==
+            {'tcp:443': 'http://192.0.2.10:8096'}
+          - "'Web' not in tailscale_serve_config"
+          - "'TCP' not in tailscale_serve_config"
+          - "'AllowFunnel' not in tailscale_serve_config"
