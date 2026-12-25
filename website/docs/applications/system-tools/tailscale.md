@@ -14,9 +14,9 @@ Traefik labels.
 
 The role defaults are generic placeholders. For example, with the defaults
 (`tailscale_hostname: nas`, `tailscale_tailnet_domain: example.ts.net`,
-`tailscale_tag: tag:nas`, `tailscale_service_name: svc:jellyfin`, and
+`tailscale_tag: tag:nas`, `tailscale_service_name: svc:nas-jellyfin`, and
 `tailscale_jellyfin_upstream: http://192.0.2.10:8096`), remote tailnet devices
-use the Service endpoint `https://jellyfin.example.ts.net/`, while Jellyfin
+use the Service endpoint `https://nas-jellyfin.example.ts.net/`, while Jellyfin
 remains available on the LAN at `http://192.0.2.10:8096`. Set
 deployment-specific values in your
 `inventories/<your_inventory>/group_vars/nas/nas.yml` file, and define and
@@ -39,7 +39,7 @@ tailscale_enabled: true
 tailscale_hostname: "nas"
 tailscale_tailnet_domain: "example.ts.net"
 tailscale_tag: "tag:nas"
-tailscale_service_name: "svc:jellyfin"
+tailscale_service_name: "svc:nas-jellyfin"
 tailscale_jellyfin_upstream: "http://192.0.2.10:8096"
 ```
 
@@ -61,7 +61,7 @@ changes and stores no Tailscale API or OAuth credentials.
   `<tailscale_hostname>.<tailscale_tailnet_domain>` (for example
   `nas.example.ts.net`) and the Service name
   `<service-name>.<tailscale_tailnet_domain>` (for example
-  `jellyfin.example.ts.net`) resolve on tailnet devices.
+  `nas-jellyfin.example.ts.net`) resolve on tailnet devices.
 - Enable **HTTPS certificates** so Tailscale Serve can serve a valid
   certificate for the Service MagicDNS name.
 - Create and own the tag configured by `tailscale_tag` (placeholder
@@ -69,7 +69,7 @@ changes and stores no Tailscale API or OAuth credentials.
 - Enable multi-factor authentication (MFA) on the tailnet account.
 - Define the Service manually under **Services > Advertise > Define a
   Service**. Use the name from `tailscale_service_name` (placeholder
-  `svc:jellyfin`, displayed as `jellyfin`), endpoint `tcp:443`, and the tag
+  `svc:nas-jellyfin`, displayed as `nas-jellyfin`), endpoint `tcp:443`, and the tag
   configured by `tailscale_tag` (placeholder `tag:nas`). The host must use a
   tag-based identity.
 - After the NAS host advertises the Service, approve it under **Services** or use
@@ -90,7 +90,7 @@ changes and stores no Tailscale API or OAuth credentials.
 The tailnet ACL policy is applied manually in the Tailscale admin console.
 Grant authorized tailnet members access only to the Service on TCP 443 and keep
 the default-deny behavior for every other port and destination. Replace
-`tag:nas` with the tag configured by `tailscale_tag`, replace `svc:jellyfin`
+`tag:nas` with the tag configured by `tailscale_tag`, replace `svc:nas-jellyfin`
 with `tailscale_service_name`, and replace `autogroup:member` with a narrower
 user or group if only selected members should reach Jellyfin. Example policy:
 
@@ -101,13 +101,13 @@ user or group if only selected members should reach Jellyfin. Example policy:
   },
   "autoApprovers": {
     "services": {
-      "svc:jellyfin": ["tag:nas"]
+      "svc:nas-jellyfin": ["tag:nas"]
     }
   },
   "grants": [
     {
       "src": ["autogroup:member"],
-      "dst": ["svc:jellyfin"],
+      "dst": ["svc:nas-jellyfin"],
       "ip": ["tcp:443"]
     }
   ]
@@ -168,7 +168,7 @@ this one-time command and is not saved by Ansible.
    and tag (for example `nas` with `tag:nas`), MagicDNS name
    `<tailscale_hostname>.<tailscale_tailnet_domain>` (for example
    `nas.example.ts.net`), and key expiry disabled. Confirm the Service host is
-   approved and listed as connected for `svc:jellyfin` with endpoint
+   approved and listed as connected for `svc:nas-jellyfin` with endpoint
    `tcp:443`.
 
 ### Auth-key expiry and persistent node authentication
@@ -212,7 +212,7 @@ The role templates `serve.json` into `tailscale_config_directory` (by default
 mounts the configuration directory read-only at `/config`, with
 `TS_SERVE_CONFIG=/config/serve.json`. The rendered configuration uses the
 Tailscale Services configuration format (`version` `"0.0.1"`), maps
-`services["svc:jellyfin"].endpoints["tcp:443"]` to
+`services["svc:nas-jellyfin"].endpoints["tcp:443"]` to
 `tailscale_jellyfin_upstream`, and contains no machine Serve `Web`/`TCP` or
 `AllowFunnel` configuration. With the placeholder defaults, the rendered
 configuration is:
@@ -221,7 +221,7 @@ configuration is:
 {
   "version": "0.0.1",
   "services": {
-    "svc:jellyfin": {
+    "svc:nas-jellyfin": {
       "endpoints": {
         "tcp:443": "http://192.0.2.10:8096"
       }
@@ -305,12 +305,12 @@ addresses from your deployment inventory in place of the placeholders below.
 - [ ] The node appears in the tailnet as `<tailscale_hostname>` (placeholder
   `nas`) with the configured tag (placeholder `tag:nas`) and node key expiry
   disabled.
-- [ ] The Service `<tailscale_service_name>` (placeholder `svc:jellyfin`) is
+- [ ] The Service `<tailscale_service_name>` (placeholder `svc:nas-jellyfin`) is
   defined with endpoint `tcp:443`, the configured tag, and the NAS host
   approved and connected as a Service host.
 - [ ] The Service HTTPS URL
   `https://<service-name>.<tailscale_tailnet_domain>/` (placeholder
-  `https://jellyfin.example.ts.net/`) serves Jellyfin with a valid certificate
+  `https://nas-jellyfin.example.ts.net/`) serves Jellyfin with a valid certificate
   from a remote device on the tailnet.
 - [ ] The old node Serve URL
   `https://<tailscale_hostname>.<tailscale_tailnet_domain>/` is no longer used
@@ -396,7 +396,7 @@ The main role variables are:
   domain placeholder; set the deployment's tailnet domain in inventory.
 - `tailscale_tag` (default `tag:nas`): tag requested for the node and its ACL
   policy placeholder; set the deployment's tag in inventory.
-- `tailscale_service_name` (default `svc:jellyfin`): Tailscale Service name
+- `tailscale_service_name` (default `svc:nas-jellyfin`): Tailscale Service name
   advertised by the node; set the deployment's Service name in inventory.
 - `tailscale_jellyfin_upstream` (default `http://192.0.2.10:8096`): Jellyfin
   origin proxied by the Tailscale Service placeholder; set the deployment's

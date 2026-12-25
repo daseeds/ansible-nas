@@ -23,7 +23,7 @@
           - tailscale_role_defaults.tailscale_hostname == 'nas'
           - tailscale_role_defaults.tailscale_tailnet_domain == 'example.ts.net'
           - tailscale_role_defaults.tailscale_tag == 'tag:nas'
-          - tailscale_role_defaults.tailscale_service_name == 'svc:jellyfin'
+          - tailscale_role_defaults.tailscale_service_name == 'svc:nas-jellyfin'
           - >-
             tailscale_role_defaults.tailscale_jellyfin_upstream ==
             'http://192.0.2.10:8096'
@@ -190,13 +190,57 @@
         that:
           - tailscale_serve_config.version == '0.0.1'
           - tailscale_serve_config.keys() | list == ['version', 'services']
-          - tailscale_serve_config.services.keys() | list == ['svc:jellyfin']
           - >-
-            tailscale_serve_config.services['svc:jellyfin'].keys() | list ==
+            tailscale_serve_config.services.keys() | list ==
+            ['svc:nas-jellyfin']
+          - >-
+            tailscale_serve_config.services['svc:nas-jellyfin'].keys() | list ==
             ['endpoints']
           - >-
-            tailscale_serve_config.services['svc:jellyfin'].endpoints ==
+            tailscale_serve_config.services['svc:nas-jellyfin'].endpoints ==
             {'tcp:443': 'http://192.0.2.10:8096'}
           - "'Web' not in tailscale_serve_config"
           - "'TCP' not in tailscale_serve_config"
           - "'AllowFunnel' not in tailscale_serve_config"
+
+    - name: Verify a non-default Service name is rendered from role configuration
+      block:
+        - name: Start Tailscale with an overridden Service name
+          ansible.builtin.include_role:
+            name: "{{ playbook_dir }}/../../../../roles/tailscale"
+          vars:
+            tailscale_enabled: true
+            tailscale_container_name: tailscale_custom_service
+            tailscale_data_directory: "{{ docker_home }}/tailscale_custom_service"
+            tailscale_state_directory: "{{ docker_home }}/tailscale_custom_service/state"
+            tailscale_config_directory: "{{ docker_home }}/tailscale_custom_service/config"
+            tailscale_service_name: "svc:custom-jellyfin"
+
+        - name: Read the overridden Tailscale Service configuration
+          ansible.builtin.slurp:
+            src: "{{ docker_home }}/tailscale_custom_service/config/serve.json"
+          register: tailscale_custom_serve_file
+
+        - name: Parse the overridden Tailscale Service configuration
+          ansible.builtin.set_fact:
+            tailscale_custom_serve_config: "{{ tailscale_custom_serve_file.content | b64decode | from_json }}"
+
+        - name: Verify the overridden Service name and endpoint are rendered
+          ansible.builtin.assert:
+            that:
+              - >-
+                tailscale_custom_serve_config.services.keys() | list ==
+                ['svc:custom-jellyfin']
+              - >-
+                tailscale_custom_serve_config.services['svc:custom-jellyfin'].endpoints ==
+                {'tcp:443': 'http://192.0.2.10:8096'}
+      always:
+        - name: Remove the temporary overridden-Service container
+          community.docker.docker_container:
+            name: tailscale_custom_service
+            state: absent
+
+        - name: Remove the temporary overridden-Service directories
+          ansible.builtin.file:
+            path: "{{ docker_home }}/tailscale_custom_service"
+            state: absent

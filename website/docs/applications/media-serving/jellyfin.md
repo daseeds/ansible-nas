@@ -50,8 +50,8 @@ Jellyfin access depends on where the client is:
   devices on the private tailnet use the Tailscale Service endpoint
   `https://<service-name>.<tailnet-domain>/` (for example,
   `https://jellyfin.example.ts.net/`) over HTTPS port 443. The Service name is
-  configured by `tailscale_service_name` (placeholder `svc:jellyfin`). Tailscale
-  Serve advertises that Service endpoint and proxies it to the Jellyfin origin
+  configured by `tailscale_service_name` (for example, `svc:jellyfin`).
+  Tailscale Serve advertises that Service endpoint and proxies it to the Jellyfin origin
   configured in `tailscale_jellyfin_upstream` (for example,
   `http://<nas-lan-ip>:8096`, such as `http://192.0.2.10:8096`). The previous
   node-scoped endpoint `https://<nas-hostname>.<tailnet-domain>/` is no longer
@@ -85,7 +85,7 @@ ACL changes and stores no Tailscale API or OAuth credentials.
 - **MFA:** Enable multi-factor authentication on the tailnet account.
 - **Service definition:** Define the Service manually under
   **Services > Advertise > Define a Service** using the name from
-  `tailscale_service_name` (placeholder `svc:jellyfin`, displayed as
+  `tailscale_service_name` (for example, `svc:jellyfin`, displayed as
   `jellyfin`), endpoint `tcp:443`, and the configured tag. Service definition
   and host approval remain manual admin-console steps.
 - **Service host approval:** After the NAS host advertises the Service, approve
